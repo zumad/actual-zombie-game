@@ -2,6 +2,8 @@
 
 The zombie crowd runner from the fake mobile ads, as a real game. Slide the squad, run through gates to grow it, pick a gun crate, dodge the boss, spend coins on upgrades.
 
+**Play it:** https://zumad.github.io/actual-zombie-game/
+
 **Play from this folder:** the game loads model and sound files, so it needs a small web server. Run `python3 -m http.server` here and open http://localhost:8000. There is no build step.
 
 **Controls:** drag on touch, move the mouse, or use the arrow keys or A/D. Space calls an air strike. P or Escape pauses.
