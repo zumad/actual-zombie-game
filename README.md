@@ -1,4 +1,4 @@
-# Actual Zombie Game
+# Not another fake zombie mobile ad game
 
 The zombie crowd runner from the fake mobile ads, as a real game. Slide the squad, run through gates to grow it, pick a gun crate, dodge the boss, spend coins on upgrades.
 
@@ -8,9 +8,15 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 
 ## How it works
 
-- A level is about 100 seconds of hordes, gates and gun crates, then a boss. Five bosses take turns: Goliath, Dr. Rot, The Warden, Inferno, The Wrecker.
-- The background changes every five levels. There are ten, then they repeat.
-- You get three tries per run. Dying loses the coins from that level only. Clearing five levels gives a try back. When the tries run out, you start again from any five-level checkpoint you have reached, with your banked coins and upgrades.
+- Level 1 lasts 35 seconds, boss included. Each level adds 2 seconds up to 55, then 1 second up to 70, then half a second up to 80, where it stays (level 46 and up). That is `levelSec` in `js/game.js`.
+- Hordes fill the whole road, 90 or so zombies on level 1 and up to 240 later.
+- Ten bosses take turns: Goliath, Dr. Rot, The Warden, Inferno, The Wrecker, The Banshee, Timber, General Decay, The Leaper, Mr. Payday. Every tenth level has a giant one with more health and more coins.
+- The scenery changes every three levels. There are twenty (60 levels), then they repeat.
+- Some gun crates come alone. If you break one of two crates, the other stays and can still be taken.
+- Air strikes carry over between levels. Clearing a level adds one, up to the limit you can carry.
+- The helicopter power-up lifts the squad out of reach for 10 seconds.
+- The tank (10,000 coins) kills any ordinary zombie with one shell. The robot (20,000 coins) follows the squad and shoots.
+- You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, you start again from any three-level checkpoint you have reached, with your banked coins and upgrades.
 - Hordes get harder faster after level 10.
 
 ## Files
@@ -20,8 +26,8 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 | `js/game.js` | The rules. Guns, zombies, horde size, bosses and shop prices are in the tuning block at the top. |
 | `js/draw.js` | Draws the crowd, bosses, bullets and coins. |
 | `js/ui.js` | Menus, shop, heads-up display, controls, main loop. |
-| `js/world.js` | The ten backgrounds. |
-| `js/gear.js` | Guns, crates, gates, drone and robot models. |
+| `js/world.js` | The twenty sceneries. |
+| `js/gear.js` | Guns, crates, gates, drone, robot, tank and helicopter models. |
 | `js/fx.js`, `js/vat.js`, `js/audio.js`, `js/core.js` | Particles, animated characters, sound, shared helpers. |
 
 `window.AdGame` gives test hooks, including an autopilot (`AdGame.pilot()`).

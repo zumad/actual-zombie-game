@@ -1,4 +1,4 @@
-/* Hard-surface models built in code: guns, crates, gates, coins, the drone and the mega death robot.
+/* Hard-surface models built in code: guns, crates, gates, coins, the drone, the tank, the helicopter and the mega death robot.
    Every part goes through build(), which merges bevelled shapes into one geometry with vertex colours,
    planar texture coordinates for the worn-steel texture, and a glow value for lit parts. */
 const gearMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: .3, roughness: .46, envMapIntensity: 1.5 });
@@ -96,6 +96,19 @@ const Gear = (() => {
     };
   })();
 
+  /* battle tank, nose along -z. The turret turns around its own origin. */
+  const OL = '#5d6a3c', OL2 = '#48532f', tank = {
+    hull: build([box(1.5, .62, 3.5, 0, .78, .05, OL), box(1.5, .1, 1.1, 0, .98, -1.95, OL2, [.42, 0, 0]), box(1.46, .5, .5, 0, .62, -1.85, OL2, [-.5, 0, 0]), box(2.5, .1, 3.5, 0, 1.08, .1, OL2), box(1.2, .14, 1.0, 0, 1.15, 1.35, DK), ...[0, 1, 2, 3].map(i => box(1.05, .04, .1, 0, 1.24, 1.0 + i * .22, '#15181c')),
+      ...[-1, 1].flatMap(s => [box(.52, .78, 3.7, s * .98, .46, 0, '#1d2024'), ...Array.from({ length: 15 }, (_, i) => box(.56, .07, .12, s * .98, .86, -1.7 + i * .243, '#3a3f46')), ...Array.from({ length: 9 }, (_, i) => box(.56, .12, .07, s * .98, .16 + (i % 3) * .24, i < 3 ? -1.87 : 1.87, '#3a3f46')), ...[0, 1, 2, 3, 4].map(i => ({ g: new T.CylinderGeometry(.25, .25, .08, 12), p: [s * 1.25, .36, -1.3 + i * .65], r: [0, 0, Q], c: '#6f7883' })),
+        box(.06, .34, 3.3, s * 1.26, .88, .05, OL), box(.2, .16, .08, s * .62, .9, -2.12, '#fff2c0', 0, 2.4), box(.22, .1, .06, s * .6, .82, 1.82, '#ff2a1a', 0, 2.6), post(.07, .07, .5, s * .5, 1.35, 1.75, DK, 0, 8, [.5, 0, 0])]), box(.5, .3, .3, .85, 1.28, 1.2, '#6a4a2a'), box(.7, .06, .3, 0, 1.0, -1.35, HZ, [.42, 0, 0])], .5),
+    turret: build([box(1.55, .5, 1.5, 0, .28, .15, OL), box(1.2, .36, .6, 0, .28, -.72, OL2), box(1.7, .3, .7, 0, .3, .95, OL2), rod(.14, .12, .6, 0, .3, -1.2, DK, 0, 12), rod(.09, .085, 2.1, 0, .3, -2.3, OL2, 0, 12), rod(.15, .15, .3, 0, .3, -3.4, DK, 0, 12), rod(.12, .12, .22, 0, .3, -2.4, DK, 0, 12), post(.32, .34, .16, -.32, .6, .25, DK, 0, 14), post(.26, .3, .22, .4, .62, .1, OL2, 0, 12), box(.1, .12, .7, .4, .84, -.2, K), rod(.03, .03, .6, .4, .85, -.75, K), box(1.1, .07, .05, 0, .5, .92, HZ), post(.012, .02, 1.5, -.65, 1.2, .8, DK, 0, 5), ...[-1, 1].map(s => box(.12, .2, .5, s * .82, .34, -.25, RED))], .6) };
+  /* rescue helicopter, nose along -z, and the cargo deck it carries (one metre radius, scaled to the squad) */
+  const heli = {
+    body: build([ball(.62, 0, 0, -.3, OL, 0, [.95, .95, 1.6]), ball(.5, 0, .08, -.86, '#1c3a48', .15, [.95, .8, 1.05]), box(1.0, .7, 1.3, 0, .05, .35, OL2), box(.7, .3, 1.1, 0, .55, .1, DK), rod(.22, .1, 2.3, 0, .18, 1.9, OL, 0, 10), box(.08, .75, .42, 0, .55, 2.95, OL2, [-.4, 0, 0]), box(1.0, .06, .3, 0, .2, 2.7, OL2), post(.06, .06, .35, 0, .85, 0, DK), ...[-1, 1].flatMap(s => [box(.06, .06, 1.9, s * .55, -.72, -.1, DK), box(.05, .4, .05, s * .5, -.5, -.6, DK), box(.05, .4, .05, s * .5, -.5, .5, DK), box(.04, .4, .5, s * .51, .1, .2, '#f4f4f0'), box(.05, .1, .1, s * .55, -.2, -.9, '#fff2c0', 0, 2.6)]), box(.1, .08, .1, 0, 1.0, 3.05, '#ff2a1a', 0, 3)], .8),
+    rotor: build([box(4.6, .035, .2, 0, 0, 0, '#2a2e34'), box(.2, .035, 4.6, 0, 0, 0, '#2a2e34'), post(.12, .12, .14, 0, 0, 0, DK)], 1),
+    deck: build([post(1, 1, .16, 0, -.08, 0, '#59616c', 0, 20), { g: new T.TorusGeometry(1, .05, 6, 24), p: [0, .02, 0], r: [Q, 0, 0], c: HZ, e: .35 }], .8) };
+  const axe = build([post(.045, .05, 1.7, 0, 0, 0, W, 0, 8), box(.07, .34, .4, 0, .62, -.16, STEEL), box(.05, .62, .2, 0, .62, -.42, '#c3ccd6'), box(.02, .7, .06, 0, .62, -.54, '#ffffff', 0, .5)], 1);
+
   /* road edge pieces, one every four metres */
   const edge = {
     rail: build([box(.16, 1.05, .16, 0, .5, 0, STEEL), box(.09, .2, 4, 0, .86, 0, '#b9c2ca'), box(.12, .07, 4, 0, .95, 0, '#d6dde2'), box(.07, .1, 4, 0, .45, 0, STEEL)], .5),
@@ -106,7 +119,9 @@ const Gear = (() => {
     lava: build([[0, .4, -1.2, .75], [.1, .3, 0, .6], [-.05, .45, 1.2, .85]].map(([x, y, z, s]) => ({ g: rockG, p: [x, y, z], s: [s * .7, s, s], r: [z, x * 9, y * 5], c: '#3a3230' })).concat([box(.2, .05, 3.8, .2, .04, 0, '#ff5a14', 0, 2.2)]), .6),
     neon: build([box(.2, 1.1, .2, 0, .5, 0, DK), box(.07, .07, 4, 0, .95, 0, '#ff2ea6', 0, 3), box(.07, .07, 4, 0, .45, 0, '#22d8ff', 0, 3), box(.26, .1, 4, 0, .05, 0, DK)], .5),
     colony: build([box(.4, .5, 3.6, 0, .24, 0, '#cfc6ba'), box(.42, .1, 3.62, 0, .4, 0, '#c2571d'), box(.12, 1.3, .12, 0, .8, 1.9, DK), box(.2, .12, .2, 0, 1.45, 1.9, '#ffcf8a', 0, 2.6)], .5),
+    wood: build([...[-1.85, -.05, 1.75].map(z => box(.17, 1.25, .17, 0, .58, z, '#7a5636')), box(.09, .16, 4, .02, .95, 0, '#8a6240', [0, 0, .06]), box(.09, .16, 4, .02, .5, 0, '#81593a', [0, 0, -.05])], .5),
+    crystal: build([[0, .1, -1.5, .5, .2], [.15, .1, -.6, .8, -.25], [-.1, .1, .3, .6, .3], [.1, .1, 1.3, 1.0, -.15]].flatMap(([x, y, z, q, a], i) => [{ g: new T.ConeGeometry(.24 * q + .06, 1.5 * q, 6), p: [x, y + .7 * q, z], r: [a, 0, a * .8], c: i % 2 ? '#5a6cff' : '#38c8ff', e: .9 }, { g: rockG, p: [x, 0, z], s: [.4, .3, .5], c: '#2c3444' }]), .6),
     snow: build([box(.14, 1.2, .14, 0, .6, 0, '#e0531f'), box(.15, .22, .15, 0, .95, 0, '#ffffff'), { g: rockG, p: [.1, 0, 1.2], s: [.8, .55, 1.5], c: '#eef4fb' }, { g: rockG, p: [.15, 0, -1.1], s: [.9, .7, 1.4], c: '#eef4fb' }], .5),
   };
-  return { build, box, rod, post, ball, ring, gun, crate, cage, barrel, gateFrame, coin, rock, missile, shell, drone, robot, edge, bevel };
+  return { build, box, rod, post, ball, ring, gun, crate, cage, barrel, gateFrame, coin, rock, missile, shell, drone, robot, tank, heli, axe, edge, bevel };
 })();

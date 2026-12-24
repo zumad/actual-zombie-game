@@ -1,7 +1,7 @@
 /* Music: one looping synthwave track, overlapped by a bar at the seam. Effects: short recorded samples plus a few synthesised blips. */
 const Sound = (() => {
   let ac, noise, fxBus, muBus, tracks, on = 0, live = false, duck = 1; const buf = {}, last = {};
-  const FILES = ['pistol', 'rifle', 'shotgun', 'plasma', 'boom', 'hit', 'coin', 'horde', 'roar', 'robot', 'jet', 'cock'], BAR = 2.5;
+  const FILES = ['pistol', 'rifle', 'shotgun', 'plasma', 'boom', 'hit', 'coin', 'horde', 'roar', 'robot', 'jet', 'cock', 'heli', 'tank', 'scream'], BAR = 2.5;
   const vol = () => { if (!ac) return; const t = ac.currentTime; fxBus.gain.setTargetAtTime(save.sfx * .9, t, .05); muBus.gain.setTargetAtTime(save.music * .55 * duck, t, .25); };
   function wake() {
     if (!ac) try {
@@ -16,11 +16,11 @@ const Sound = (() => {
   function start(i) { on = i; const t = tracks[i], o = tracks[1 - i], n = ac.currentTime; try { t.e.currentTime = 0; } catch (e) { } const p = t.e.play(); p && p.catch(() => { live = false; }); t.g.gain.setTargetAtTime(1, n, .25); o.g.gain.setTargetAtTime(0, n, .7); }
   function tick() { if (!live) return; const e = tracks[on].e; if (e.duration && e.currentTime > e.duration - BAR) start(1 - on); }
   function hold(h) { if (!ac) return; if (h) { tracks.forEach(t => t.e.pause()); } else if (live) { const p = tracks[on].e.play(); p && p.catch(() => { }); } }
-  function sample(f, v, rate = 1, gap = .05) { if (!buf[f]) return false; const t = ac.currentTime; if (t - (last[f] || -9) < gap) return true; last[f] = t; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf[f]; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(fxBus); s.start(t); return true; }
+  function sample(f, v, rate = 1, gap = .05) { if (!buf[f]) return false; const t = ac.currentTime; if (t - (last[f] || -9) < gap) return true; last[f] = t; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf[f]; if (f === 'heli') heli = s; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(fxBus); s.start(t); return true; }
   const env = (v, d, at) => { const g = ac.createGain(); g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.001, at + d); g.connect(fxBus); return g; };
   const hiss = (f, v, d, q = 1, at = ac.currentTime) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; s.connect(b); b.connect(env(v, d, at)); s.start(at, rnd(.3), d); };
   const tone = (a, b, v, d, ty = 'triangle', at = ac.currentTime) => { const o = ac.createOscillator(); o.type = ty; o.frequency.setValueAtTime(a, at); o.frequency.exponentialRampToValueAtTime(b, at + d); o.connect(env(v, d, at)); o.start(at); o.stop(at + d); };
-  let quiet = false;
+  let quiet = false, heli = null;
   function play(k, x) {
     if (!ac || !save.sfx || quiet || ac.state !== 'running') return; const t = ac.currentTime, r = rnd(.92, 1.08);
     const gate = g => { if (t - (last['_' + k] || -9) < g) return false; last['_' + k] = t; return true; };
@@ -29,7 +29,7 @@ const Sound = (() => {
       case 'hit': sample('hit', .22, r, .06); break;
       case 'boom': sample('boom', x || .5, r, .1); break;
       case 'coin': sample('coin', .3, 1 + Math.min(.5, (x || 0) * .04), .045); break;
-      case 'horde': case 'roar': case 'robot': case 'jet': case 'cock': sample(k, { horde: .5, roar: .8, robot: .8, jet: .6, cock: .8 }[k], k === 'cock' ? 1 : r, .3); break;
+      case 'horde': case 'roar': case 'robot': case 'jet': case 'cock': case 'heli': case 'tank': case 'scream': sample(k, { heli: .6, tank: .5, scream: .6, horde: .5, roar: .8, robot: .8, jet: .6, cock: .8 }[k], k === 'cock' || k === 'heli' ? 1 : r, .3); break;
       case 'ding': if (gate(.07)) tone(700 + rnd(80), 980, .05, .06); break;
       case 'clank': if (gate(.07)) { hiss(3200, .12, .05, 4); tone(1900, 1300, .05, .06, 'square'); } break;
       case 'good': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .11, .14, 'triangle', t + i * .055)); break;
@@ -42,5 +42,5 @@ const Sound = (() => {
       case 'zap': if (gate(.09)) { hiss(4200, .14, .08, 2); tone(1800, 240, .05, .1, 'sawtooth'); } break;
     }
   }
-  return { wake, play, vol, tick, hold, set quiet(q) { quiet = q; }, set duck(d) { duck = d; vol(); }, get state() { return ac ? { ac: ac.state, live, at: tracks[on].e.currentTime, n: Object.keys(buf).length } : null; } };
+  return { wake, play, landed() { try { heli && heli.stop(); } catch (e) { } heli = null; }, vol, tick, hold, set quiet(q) { quiet = q; }, set duck(d) { duck = d; vol(); }, get state() { return ac ? { ac: ac.state, live, at: tracks[on].e.currentTime, n: Object.keys(buf).length } : null; } };
 })();
