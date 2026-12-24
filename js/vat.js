@@ -2,9 +2,11 @@
    realistic, animated characters draw in one call each. Files come from tools/bake.py. */
 const VAT = (() => {
   const W = 1024;
+  /* model files are base64 lines in a JSON array, so any web host serves them as plain text */
+  function unpack(lines) { const parts = lines.map(atob), out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) for (let i = 0; i < p.length; i++) out[o++] = p.charCodeAt(i); return out.buffer; }
   async function load(name, shared) { // shared: reuse another model's texture (the low-detail versions do)
     const [buf, map] = await Promise.all([
-      fetch(`models/${name}.bin`).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); }),
+      fetch(`models/${name}.json`).then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); }).then(unpack),
       shared || new Promise((ok, no) => new T.TextureLoader().load(`models/${name}.webp`, ok, undefined, () => no(new Error(name + '.webp'))))]);
     const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
     let p = 4 + n; const ix = new Uint16Array(buf, p, h.t * 3); p += h.t * 6; if (p % 4) p += 2;
