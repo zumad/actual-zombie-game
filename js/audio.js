@@ -8,7 +8,7 @@ const Sound = (() => {
       ac = new (window.AudioContext || window.webkitAudioContext)(); fxBus = ac.createGain(); muBus = ac.createGain(); const c = ac.createDynamicsCompressor(); fxBus.connect(c); c.connect(ac.destination); muBus.connect(ac.destination); fxBus.gain.value = muBus.gain.value = 0;
       const b = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd(-1, 1); noise = b;
       FILES.forEach(f => fetch(`sfx/${f}.mp3`).then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ac.decodeAudioData(a, ok, no))).then(b => buf[f] = b).catch(() => { }));
-      tracks = [0, 1].map(() => { const e = new Audio('sfx/music.mp3'); e.preload = 'auto'; const g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(e).connect(g); g.connect(muBus); return { e, g }; });
+      tracks = [0, 1].map(() => { const e = new Audio(); e.crossOrigin = 'anonymous'; /* a sandboxed page counts as another site, and would play silence without this */ e.preload = 'auto'; e.src = 'sfx/music.mp3'; const g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(e).connect(g); g.connect(muBus); return { e, g }; });
     } catch (e) { ac = null; return; }
     if (ac.state === 'suspended') ac.resume().catch(() => { });
     vol(); if (!live && !document.hidden) { live = true; start(0); }
