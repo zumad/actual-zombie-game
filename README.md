@@ -14,11 +14,11 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 - Hordes fill the whole road, 90 or so zombies on level 1 and up to 240 later.
 - Ten bosses take turns: Goliath, Dr. Rot, The Warden, Inferno, The Wrecker, The Banshee, Timber, General Decay, The Leaper, Mr. Payday. Every tenth level has a giant one with more health and more coins.
 - The scenery changes every three levels. There are twenty (60 levels), then they repeat.
-- Some gun crates come alone. If you break one of two crates, the other stays and can still be taken.
+- A gun crate always gives you the gun written on it, never the one you already hold, and always at a mark that makes you stronger. Some gun crates come alone. If you break one of two crates, the other stays and can still be taken.
 - Air strikes carry over between levels. Clearing a level adds one, up to the limit you can carry.
 - The helicopter power-up lifts the squad out of reach for 10 seconds.
 - The tank (10,000 coins) kills any ordinary zombie with one shell. The robot (20,000 coins) follows the squad and shoots.
-- You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, you start again from any three-level checkpoint you have reached, with your banked coins and upgrades.
+- You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, the run is over and the next one starts from zero: level 1, no coins, no upgrades, tank or robot. Only your best level is kept, as a record to beat.
 - Hordes get harder faster after level 10. Levels 11 to 20 are softened by 12% (`ease` in `js/game.js`).
 
 ## Files

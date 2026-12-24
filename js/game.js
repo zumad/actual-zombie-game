@@ -171,16 +171,24 @@ function explode(x, z, r, d, s = 1, own = true, sure = false) { // sure: kills a
 }
 
 /* ---------- road objects ---------- */
+// The lowest mark at which gun g beats the one you hold, so that a crate can always swap your gun without making you weaker.
+const nextMark = g => Math.max(0, Math.ceil((run.gun + run.mk * 1.2 + .6 - g) / 1.2 - 1e-6), g > run.gun ? run.mk - 1 : 0);
+// Guns to offer, best first: up to three steps up or down, never a pistol or the one you hold.
+const gunOffers = (L, not = -1) => { const cap = Math.min(GUNS.length - 1, 3 + L), o = []; for (let g = run.gun + 3; g >= run.gun - 3; g--) if (g > 0 && g !== run.gun && g !== not && (g < run.gun || g <= cap)) o.push(g); return o; };
 function gunChoice(z, L) {
-  const cap = Math.min(GUNS.length - 1, 3 + L), opts = []; // [gun, mark] pairs: the next few guns up, or a better version of what you hold
-  for (let t = run.gun + 1; t <= Math.min(cap, run.gun + 3); t++) opts.push([t, Math.max(0, run.mk - 1)]);
-  if (!opts.length || opts.length < 2 && rnd() < .5) { let o; do o = Math.floor(rnd(Math.max(0, cap - 4), cap + 1)); while (o === run.gun || opts.some(q => q[0] === o)); opts.push([o, run.mk + 1]); }
+  const all = gunOffers(L), up = all.filter(g => g > run.gun), a = pick(up.length ? up : all), b = pick(up.length > 1 && rnd() < .6 ? up.filter(g => g !== a) : all.filter(g => g !== a)), crate = (x, g) => addCrate(x, 'gun', [g, nextMark(g)], z);
   if (rnd() < .45) { // just one crate, now and then with something else on the other side
-    const x = pick([-1, 1]) * rnd(1.6, 3), r = rnd(); addCrate(x, 'gun', rnd() < .75 ? opts.sort((a, b) => b[0] - a[0])[Math.min(opts.length - 1, rnd() < .5 ? 0 : 1)] : [run.gun, run.mk + 1], z);
+    const x = pick([-1, 1]) * rnd(1.6, 3), r = rnd(); crate(x, rnd() < .75 ? Math.max(a, b) : Math.min(a, b));
     if (r < .3) addCrate(x > 0 ? -2.9 : 2.9, 'men', Math.round(4 + L * .5), z); else if (r < .5) addBarrel(x > 0 ? -2.6 : 2.6, z - 1.5); return;
   }
-  opts.sort(() => rnd() - .5); if (opts.length < 2 || rnd() < .4) opts.splice(0, 1, ...(opts.length < 2 ? [opts[0]] : []), [run.gun, run.mk + 1]); if (rnd() < .5) opts.reverse();
-  const a = addCrate(-2.7, 'gun', opts[0], z), b = addCrate(2.7, 'gun', opts[1], z); a.pair = b; b.pair = a;
+  const flip = rnd() < .5, l = crate(-2.7, flip ? b : a), r = crate(2.7, flip ? a : b); l.pair = r; r.pair = l;
+}
+// After a gun change, crates still on the road must again offer another gun that is worth taking.
+function restock() {
+  for (const c of things) if (c.t === 'crate' && c.what === 'gun' && !c.dead) {
+    const g = c.v[0] === run.gun ? pick(gunOffers(run.L, c.pair && !c.pair.dead ? c.pair.v[0] : -1)) : c.v[0], m = Math.max(g === c.v[0] ? c.v[1] : 0, nextMark(g));
+    if (g !== c.v[0] || m !== c.v[1]) { c.v = [g, m]; c.free(); Things.crate(c); }
+  }
 }
 function addGate(side, kind, v, z) { const g = { t: 'gate', side, kind, v, z, x: side * ROAD / 2, hw: ROAD / 2, flash: 0 }; Things.gate(g); things.push(g); return g; }
 function addCrate(x, what, v, z) { const hp = Math.max(6, dps() * (what === 'gun' ? 1.0 : 1.35) * (1 + Math.max(0, run.L - 10) * .05) * (1 - .08 * run.up.luck)), c = { t: 'crate', x, hw: 1.05, what, v, hp, max: hp, z, flash: 0 }; Things.crate(c); things.push(c); return c; }
@@ -201,9 +209,8 @@ function hitThing(t, d, x, z, w = 1) {
 }
 function openCrate(c) {
   c.dead = 1; FX.sparks(c.x, 1, c.z, 16, 1, .8, .35, 8); FX.p({ c: FX.C.ring, m: 1, x: c.x, y: .1, z: c.z, s: 1, s2: 6, l: .4, r: 1, g: .8, b: .3 }); FX.smoke(c.x, .8, c.z, 1.4); shake = Math.max(shake, .14);
-  if (c.what === 'gun') { // a gun that is no better than yours becomes spare parts for the one you hold
-    const [g, m] = c.v; if (g === run.gun) run.mk = Math.max(run.mk + 1, m); else if (g + m * 1.2 > run.gun + run.mk * 1.2) { run.gun = g; run.mk = m; } else run.mk++;
-    run.fire = 0; pop(gunName(), c.x, 2.6, Math.min(c.z, -2), 'gold'); snd('cock'); snd('good'); }
+  if (c.what === 'gun') { // you always get the gun that is written on the crate
+    [run.gun, run.mk] = c.v; restock(); run.fire = 0; pop(gunName(), c.x, 2.6, Math.min(c.z, -2), 'gold'); snd('cock'); snd('good'); }
   else { recruit(c.v); pop('+' + c.v, c.x, 2.6, Math.min(c.z, -2), 'good'); snd('good'); }
 }
 const gunName = (g = run.gun, m = run.mk) => GUNS[g].name + (m ? ' Mk ' + (['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][m] || m + 1) : '');
