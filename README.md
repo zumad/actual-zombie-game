@@ -17,7 +17,7 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 - The helicopter power-up lifts the squad out of reach for 10 seconds.
 - The tank (10,000 coins) kills any ordinary zombie with one shell. The robot (20,000 coins) follows the squad and shoots.
 - You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, you start again from any three-level checkpoint you have reached, with your banked coins and upgrades.
-- Hordes get harder faster after level 10.
+- Hordes get harder faster after level 10. Levels 11 to 20 are softened by 12% (`ease` in `js/game.js`).
 
 ## Files
 

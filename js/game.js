@@ -20,7 +20,9 @@ const TYPES = { // hp multiplier, speed, size, dudes it costs you, coin drops
   walker: { hp: 1, sp: 1.8, s: 1, bite: 1, drop: .34 }, runner: { hp: .65, sp: 5, s: .98, bite: 1, drop: .45 },
   riot: { hp: 5, sp: 1.5, s: 1.08, bite: 2, drop: 2 }, brute: { hp: 13, sp: 1.25, s: 1.5, bite: 4, drop: 5 } };
 const hardness = L => 1.5 * Math.pow(1.36, Math.min(L, 10) - 1) * Math.pow(1.76, clamp(L - 10, 0, 10)) * Math.pow(1.17, Math.max(0, L - 20));
-const zombieHp = (L, p) => { const q = p * Math.min(1, levelSec(L) / 75); return hardness(L) * (1 + 3 * q + 9 * q * q); };
+// Levels 11 to 20: zombies and bosses have 12% less health and the squad loses 12% fewer dudes to them.
+const ease = L => L > 10 && L <= 20 ? .88 : 1;
+const zombieHp = (L, p) => { const q = p * Math.min(1, levelSec(L) / 75); return hardness(L) * ease(L) * (1 + 3 * q + 9 * q * q); };
 const swarmSize = (L, p) => Math.round(Math.min(240, 84 + L * 6 + p * (26 + L * 2)));
 const hordeSize = (L, p) => Math.min(66, Math.round(7 + L * 1.4 + p * (13 + L * 1.7)));
 const BOSSES = [
@@ -84,7 +86,7 @@ const rate = () => G0().rate * run.rate * (1 + .08 * run.up.rate) * (run.rage > 
 const dps = () => run.n * G0().dmg * (G0().n || 1) * rate() * mult() / (run.rage > 0 ? 2 : 1);
 const loot = () => run.up.x2 ? 2 : 1;
 const radius = () => .345 * Math.sqrt(Math.min(run.n, MAXMEN)) + .35;
-const bossHp = L => { const T = bossSec(L); return Math.pow(dps() * T, .72) * Math.pow(expDps(L) * T, .28); };
+const bossHp = L => { const T = bossSec(L); return ease(L) * Math.pow(dps() * T, .72) * Math.pow(expDps(L) * T, .28); };
 const expDps = L => 800 * Math.pow(1.28, Math.min(L, 10) - 1) * Math.pow(1.42, Math.max(0, L - 10));
 
 /* ---------- level script ---------- */
@@ -122,6 +124,7 @@ function clearRun() { for (const t of things) t.free && t.free(); things = []; m
 const aloft = () => run.lift > .9;
 function recruit(n, quiet) { n = Math.max(0, Math.floor(n)); run.n += n; run.peak = Math.max(run.peak, run.n); while (men.length < Math.min(run.n, MAXMEN)) men.push({ x: clamp(run.x + rnd(-1, 1), -4.8, 4.8), z: rnd(1, 3), ph: rnd(1), pop: quiet ? 1 : 0, rec: 0, lx: 0 }); }
 function lose(n, x, z, sure) {
+  if (!sure) n *= ease(run.L);
   if (aloft()) return; // nothing on the road can reach a squad in the air
   if (run.shield > 0 && !sure) { run.shield -= Math.ceil(n); FX.p({ c: FX.C.ring, x: run.x, y: 1.2, z: .6, s: 2, s2: 5.5, l: .3, r: .3, g: .7, b: 1, a: .8 }); snd('clank'); if (run.shield <= 0) run.shield = 0; return; }
   if (!sure && run.up.armor) { let k = 0; for (let i = 0; i < Math.min(40, n); i++) if (rnd() < run.up.armor * .06) k++; n -= n > 40 ? n * run.up.armor * .06 : k; }
