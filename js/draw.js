@@ -1,0 +1,96 @@
+/* Turns the state from game.js into pictures: crowds, guns, road objects, effects, camera and the heads-up display. */
+const CR = {}, WALK = ['walker1', 'walker2', 'walker3', 'walker4', 'runner', 'riot', 'brute'];
+const bossCrowd = {};
+const loadBoss = id => bossCrowd[id] || (bossCrowd[id] = track(VAT.load(id)).then(m => { const c = VAT.crowd(m, 2, { glow: 3 }); scene.add(c); CR[id] = c; return c; }).catch(e => { delete bossCrowd[id]; throw e; }));
+async function loadCore() {
+  const crowd = async (id, hi, lo, glow, rim) => { const m = await track(VAT.load(id)), l = await track(VAT.load(id + '_lo', m.map)); CR[id] = VAT.crowd(m, hi, { glow, rim }); CR[id + '_lo'] = VAT.crowd(l, lo, { glow, rim }); scene.add(CR[id], CR[id + '_lo']); };
+  const steel = tex('steel', { tile: 1 }), icons = tex('icons');
+  await Promise.all([crowd('dude', 34, 80, 0, .05), ...WALK.map(k => crowd(k, 60, 130, 3))]);
+  gearMat.map = await steel; gearMat.needsUpdate = true; Things.icons = await icons;
+}
+
+const gunM = Gear.gun.map(g => inst(g, gearMat, MAXMEN)), coinM = inst(Gear.coin, gearMat, 170), rockM = inst(Gear.rock, gearMat, 16), missM = inst(Gear.missile, gearMat, 40), droneM = inst(Gear.drone.body, gearMat, 4), rotorM = inst(Gear.drone.rotor, gearMat, 16);
+
+/* labels and road objects */
+const Things = (() => {
+  const FONT = '"Russo One",Impact,"Arial Black",sans-serif', COL = { good: '#2aa7ff', bad: '#ff3b30', perk: '#b45cff' }, uT = { value: 0 };
+  function label(w, h) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * h / w); const t = new T.CanvasTexture(c); t.minFilter = T.LinearFilter; t.generateMipmaps = false;
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); m.renderOrder = 6; let was = '';
+    m.set = (...lines) => { const k = lines.join('|'); if (k === was) return; was = k; const x = c.getContext('2d'); x.clearRect(0, 0, 256, c.height); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; const n = lines.length;
+      lines.forEach((s, i) => { let f = c.height / n * (n > 1 && i ? .62 : .78); x.font = `${f}px ${FONT}`; const mw = x.measureText(s).width; if (mw > 236) { f *= 236 / mw; x.font = `${f}px ${FONT}`; } x.lineWidth = f * .2; x.strokeStyle = 'rgba(14,6,28,.9)'; const y = c.height * (i + .5) / n + f * .05; x.strokeText(s, 128, y); x.fillStyle = '#fff'; x.fillText(s, 128, y); }); t.needsUpdate = true; };
+    m.kill = () => { t.dispose(); m.geometry.dispose(); m.material.dispose(); }; return m;
+  }
+  const paneG = new T.PlaneGeometry(4.5, 2.95);
+  const paneMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color() }, t: uT, k: { value: 1 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 u;uniform vec3 c;uniform float t,k;void main(){vec2 e=min(u,1.-u)*vec2(4.5,2.95);float edge=exp(-min(e.x,e.y)*5.5),scan=.5+.5*sin(u.y*46.+t*5.),sweep=smoothstep(.0,.14,fract(u.y-t*.45))*smoothstep(.3,.14,fract(u.y-t*.45));
+    float a=.34+edge*.6+scan*.07+sweep*.16;gl_FragColor=vec4(c*(.75+edge*1.3+sweep*.5),a*k);}` });
+  const mesh = (g, p) => { const m = new T.Mesh(g, gearMat); p.add(m); return m; }, wrap = (o, own = []) => ({ o, free: () => { scene.remove(o); own.forEach(x => x.kill ? x.kill() : x.dispose()); } });
+  const api = {
+    icons: null, uT, label,
+    gate(g) { const o = new T.Group(), pm = paneMat(), pane = new T.Mesh(paneG, pm), lab = label(3.9, 1.95); pane.position.y = 1.5; pane.renderOrder = 3; lab.position.set(0, 1.55, .12); mesh(Gear.gateFrame, o); o.add(pane, lab); o.position.set(g.x, 0, g.z); scene.add(o); Object.assign(g, wrap(o, [pm, lab]), { lab, pm }); api.gateText(g); },
+    gateText(g) { g.lab.set(...(g.kind === 'add' ? [(g.v >= 0 ? '+' : '−') + Math.abs(Math.floor(g.v))] : g.kind === 'mul' ? ['×' + g.v] : [g.kind === 'rate' ? 'Fire rate' : 'Damage', '+' + g.v + '%'])); g.pm.uniforms.c.value.set(g.kind === 'add' && g.v < 0 ? COL.bad : g.kind === 'add' || g.kind === 'mul' ? COL.good : COL.perk); },
+    crate(c) { const o = new T.Group(), gun = c.what === 'gun', lab = label(2.2, .85), top = label(3.1, .8), own = [lab, top]; mesh(gun ? Gear.crate : Gear.cage, o); lab.position.set(0, gun ? .72 : .55, 1.0); top.position.set(0, gun ? 3.1 : 2.75, .2); top.set(gun ? gunName(...c.v) : '+' + c.v + ' dudes'); if (gun) { c.spin = mesh(Gear.gun[c.v[0]], o); c.spin.scale.setScalar(1.7); c.spin.position.y = 2.15; } o.add(lab, top); o.position.set(c.x, 0, c.z); scene.add(o); Object.assign(c, wrap(o, own), { lab }); },
+    barrel(b) { const o = new T.Group(); mesh(Gear.barrel, o); o.position.set(b.x, 0, b.z); scene.add(o); Object.assign(b, wrap(o)); },
+    pickup(b) { const o = new T.Group(), k = { rage: 1, shield: 4, gold: 9, med: 12, nuke: 14 }[b.kind], g = new T.PlaneGeometry(1.7, 1.7), u = g.attributes.uv, x = k % 4 / 4, y = 1 - (k / 4 | 0) / 4; u.setXY(0, x, y); u.setXY(1, x + .25, y); u.setXY(2, x, y - .25); u.setXY(3, x + .25, y - .25); const m = new T.MeshBasicMaterial({ map: api.icons, transparent: true, depthWrite: false, fog: false }), s = new T.Mesh(g, m); s.renderOrder = 6; s.position.y = 1.5; o.add(s); b.spr = s; o.position.set(b.x, 0, b.z); scene.add(o); Object.assign(b, wrap(o, [g, m])); }
+  }; return api;
+})();
+
+/* the robot is a small skeleton of rigid parts */
+const Bot = (() => {
+  const r = Gear.robot, root = new T.Group(), add = (g, p, x, y, z) => { const m = new T.Mesh(g, gearMat); m.position.set(x, y, z); p.add(m); return m; };
+  const hips = add(r.hips, root, 0, 2.3, 0), torso = add(r.torso, hips, 0, .2, 0), head = add(r.head, torso, 0, 1.85, -.1), S = [-1, 1];
+  const arm = S.map(s => add(r.arm, torso, s * 1.45, 1.75, 0)), gat = arm.map(a => add(r.gat, a, 0, -1.05, -1.1)), leg = S.map(s => add(r.thigh, hips, s * .6, -.1, 0)), shin = leg.map(l => add(r.shin, l, 0, -1.02, 0)); root.visible = false; scene.add(root); let spin = 0;
+  return { draw(b) {
+    root.visible = !!b; if (!b) return; const mv = clamp((boss || run.ended ? 0 : 1) + Math.abs(b.vx || 0) * .12, 0, 1), p = b.t * 4.6, k = .42 * mv; root.position.set(b.x, b.y, b.z); root.rotation.set(0, clamp(-(b.vx || 0) * .04, -.3, .3), 0);
+    leg.forEach((l, i) => { const a = Math.sin(p + i * Math.PI); l.rotation.x = .3 + a * k; shin[i].rotation.x = -.62 - Math.max(0, Math.cos(p + i * Math.PI)) * .7 * mv; }); hips.position.y = 2.28 + Math.abs(Math.sin(p)) * .1 * mv; torso.rotation.y = clamp(b.aim || 0, -.9, .9) * .8; head.rotation.y = clamp(b.aim || 0, -.9, .9) * .4; arm.forEach((a, i) => { a.rotation.x = .02 + (b.gun === S[i] ? b.rec * .06 : 0); }); spin += b.rec > 0 ? .7 : .05; gat.forEach((g, i) => g.rotation.z = spin * S[i]);
+    if (b.y < .1) FX.ground.push(FX.C.shadow, b.x, .02, b.z, 4.6, 4, 0, 0, 0, 0, .8); else FX.ground.push(FX.C.mark, b.x, .03, b.z, 5, 5, time, 1, .2, .1, .8);
+  } };
+})();
+
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.ceil(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.ceil(n));
+let lift = 0, camX = 0;
+function draw() {
+  FX.begin(); Things.uT.value = time; const A = FX.add, N = FX.norm, G = FX.ground, C = FX.C; World.draw(); FX.draw(); const n = {}; for (const k in CR) n[k] = 0;
+  const actor = (id, x, y, z, s, ry, clip, ph, f, rx, once) => { const c = CR[id]; if (!c) return; const i = n[id]; if (i >= c.max) return; n[id]++; put(c, i, x, y, z, s, ry, s, s, rx || 0); tint(c, i, f, f, f); VAT.frame(c, i, clip, ph, once); };
+  /* squad */
+  const still = (boss && boss.arrived || run.ended) && Math.abs(run.vx || 0) < .8, gm = gunM[run.gun], glow = run.rage > 0 ? 1.5 + Math.sin(time * 18) * .3 : 1; let gi = 0;
+  men.forEach((m, i) => {
+    const s = (m.pop < 1 ? .3 + m.pop * (1.9 - m.pop * 1.2) : 1) * 1.0, y = run.win && run.ended ? Math.abs(Math.sin((m.ph + i * .13) * 5)) * .45 : 0, ry = clamp(-m.lx * .07, -.5, .5), lean = -m.rec * .05;
+    actor(i < 34 ? 'dude' : 'dude_lo', m.x, y, m.z, s, Math.PI + ry, still ? 'aim' : 'run', still ? m.ph * .16 : m.ph, glow); if (gi < MAXMEN) { put(gm, gi, m.x + (.10 * Math.cos(ry) - .30 * Math.sin(ry)) * s, y + 1.22 * s, m.z - (.30 * Math.cos(ry) + .1 * Math.sin(ry)) * s + m.rec * .09, s, ry, s, s, m.rec * .07); tint(gm, gi++, glow, glow, glow); }
+    G.push(C.shadow, m.x, .016, m.z + .12, 1.05, .9, 0, 0, 0, 0, .75);
+  }); gunM.forEach(g => flush(g, g === gm ? gi : 0));
+  flashLight.intensity = calm ? 0 : (run.light || 0) * 1.7; if (run.gc && run.gc[run.gun]) flashLight.color.copy(run.gc[run.gun]); flashLight.position.set(run.x, 2.2, -2.2 - Math.sqrt(men.length) * .3);
+  if (run.light > 0) { const q = flashLight.color; A.push(C.glow, run.x, .03, -3.6 - radius(), 9, 8, 0, q.r, q.g, q.b, .16 * run.light, 1); }
+  if (run.shield > 0) { const R0 = radius() * 2 + 1.5; A.push(C.ring, run.x, .05, .6, R0, R0, 0, .25, .65, 1, .7, 1); A.push(C.ring, run.x, 1.1, .6, R0 * 1.05, 3.6, 0, .25, .65, 1, .28); }
+  /* zombies, near ones in full detail */
+  for (const z of zs) { const near = z.z > -27, id = near && n[z.m] < CR[z.m].max ? z.m : z.m + '_lo', f = z.fl > 0 ? 2.8 : 1, r = Math.max(0, z.rise); actor(id, z.x, -1.7 * r, z.z, z.s, z.z > -16 ? clamp((run.x - z.x) * .12, -.6, .6) : z.w * .12, 'walk', z.ph, f); if (z.z > -52 && r < .3) G.push(C.shadow, z.x, .016, z.z + .1, 1.15 * z.s, .95 * z.s, 0, 0, 0, 0, .7); if (r > 0) G.push(C.scorch, z.x, .02, z.z, 1.7, 1.7, z.ph, .03, .025, .02, .8);
+    if (z.t !== 'walker' && z.t !== 'runner' && z.hp < z.max && z.z > -40) { const w = 1.1 * z.s; N.push(C.streak, z.x - w / 2, 2.15 * z.s, z.z, w, .17, 0, .02, .02, .03, .8, 2, w, 0, 0); A.push(C.streak, z.x - w / 2, 2.15 * z.s, z.z + .02, w, .13, 0, 1, .15, .1, 1, 2, w * z.hp / z.max, 0, 0); } }
+  for (const d of dead) { const boss0 = d.t === 'boss', id = boss0 ? d.id : d.t === 'dude' || d.z < -27 || n[d.t] >= 55 ? d.t + '_lo' : d.t, a = d.a, sink = d.l < .5 ? (.5 - d.l) * .9 * d.s : 0; actor(id, d.x, d.y + Math.sin(Math.min(a, 1.5)) * .14 * d.s - sink, d.z, d.s, d.ry + (d.t === 'dude' ? Math.PI : 0), d.t === 'dude' ? 'run' : 'walk', d.ph, .8, (d.t === 'dude' ? -1 : -1) * a); }
+  if (boss) { const b = boss, f = b.fl > 0 ? 1.7 : b.guard ? .85 : 1; actor(b.B.id, b.x, 0, b.z, b.s, clamp((run.x - b.x) * .06, -.4, .4), b.atk ? 'atk' : 'walk', b.atk || b.ph, f, 0, !!b.atk); G.push(C.shadow, b.x, .02, b.z + .2, b.s * 1.7, b.s * 1.3, 0, 0, 0, 0, .85);
+    if (b.guard) { A.push(C.ring, b.x, 2.3, b.z + 1.6, 5.4, 6, time * .4, .3, .7, 1, .55 + Math.sin(time * 7) * .15); A.push(C.glow, b.x, 2.3, b.z + 1.5, 6, 6, 0, .15, .45, 1, .28); }
+    if (b.stun > 0) for (let i = 0; i < 4; i++) { const a = time * 5 + i * 1.57; A.push(C.star, b.x + Math.cos(a) * 1.1, b.s * 1.95, b.z + Math.sin(a) * .6, .6, .6, a, 1, .9, .3, .9); }
+    if (b.k === 3 && b.atk > .3 && b.lanes) for (const x of b.lanes) A.push(C.streak, b.x - .5, b.s * 1.1, b.z + 1.6, 1, 1.6, 0, 1, .45, .1, .8, 2, x - b.x + .5, -b.s * 1.1, 13); }
+  for (const k in CR) flush(CR[k], n[k]);
+  /* danger areas */
+  for (const h of haz) { const k = Math.min(1, h.t / Math.max(.01, h.d)), bl = .6 + .4 * Math.sin(time * 16);
+    if (h.k === 'ring') { const c = h.c === 'acid' ? [.5, 1, .1] : [1, .12, .06]; G.push(C.mark, h.x, .035, .6, h.r * 2.1, h.r * 2.1, time * 1.4, ...c, .95 * bl); A.push(C.glow, h.x, .04, .6, h.r * 2.4 * k, h.r * 2.4 * k, 0, ...c, .6, 1); }
+    if (h.k === 'lane') { const on = h.t > h.d, c = on ? [1, .4, .05] : [1, .1, .05]; for (let i = 0; i < 6; i++) G.push(C.lane, h.x, .03, 2 - i * h.w * 2 - 0 + (time * 5 % (h.w * .43)) * 0, h.w * 2, h.w * 2, Math.PI, ...c, (on ? .9 : .35 + k * .5) * bl); }
+    if (h.k === 'pool') { const a = Math.min(1, h.t * 5, (h.life - h.t) * 2); G.push(C.blood, h.x, .04, h.z, h.r * 2.7, h.r * 2.5, h.x * 9, .16, .42, .02, .95 * a); A.push(C.glow, h.x, .05, h.z, h.r * 3.2, h.r * 3, 0, .35, 1, .05, .45 * a * (.8 + .2 * Math.sin(time * 6)), 1); } }
+  let rk = 0, mi = 0; for (const r of thrown) { if (r.t < 0) continue; const k = r.t / r.T, P = arc(r, k), Q = arc(r, k + .04); if (r.k === 'rock' || r.k === 'nade') { const s = r.k === 'rock' ? .85 : .17; if (rk < 16) { put(rockM, rk, ...P, s, r.t * 6, s, s, r.t * 7); tint(rockM, rk++, 1, 1, 1); } G.push(C.shadow, P[0], .02, P[2], s * 3, s * 2.6, 0, 0, 0, 0, .6); } else if (r.k === 'flask') { A.push(C.glow, ...P, 1.5, 1.5, 0, .5, 1, .1, 1); A.push(C.star, ...P, .8, .8, time * 9, .8, 1, .4, 1); } else if (mi < 40) { const dx = Q[0] - P[0], dy = Q[1] - P[1], dz = Q[2] - P[2], s = r.k === 'bomb' ? 2.3 : 1.2; put(missM, mi, ...P, s, Math.atan2(-dx, -dz), s, s, Math.atan2(dy, Math.hypot(dx, dz))); tint(missM, mi++, 1, 1, 1); A.push(C.glow, ...P, .9 * s, .9 * s, 0, 1, .5, .15, .8); } } flush(rockM, rk); flush(missM, mi);
+  /* bullets and beams */
+  for (const b of bul) { const g = GUNS[b.g], q = run.gc && run.gc[b.g] || (run.gc = run.gc || {}, run.gc[b.g] = lin(g.col)); if (g.kind === 'rocket') { A.push(C.glow, b.x, b.y, b.z, 1, 1, 0, 1, .5, .15, .9); continue; } const L0 = g.len; A.push(C.streak, b.x - b.vx * .02, b.y, b.z + L0, 1, g.w * 2.1, 0, q.r, q.g, q.b, .95, 2, b.vx / b.sp * L0, 0, -L0); A.push(C.streak, b.x, b.y, b.z + L0 * .6, 1, g.w * .8, 0, 1, 1, .95, 1, 2, 0, 0, -L0 * .6); if (g.kind === 'plasma') A.push(C.glow, b.x, b.y, b.z, 1.1, 1.1, 0, .1, 1, .9, .75); }
+  { let r = 0; for (const b of bul) if (GUNS[b.g].kind === 'rocket' && mi + r < 40) { put(missM, mi + r, b.x, b.y, b.z, 1, 0); tint(missM, mi + r++, 1, 1, 1); } if (r) flush(missM, mi + r); }
+  for (const b of beams) { const k = b.l / b.L, dx = b.x2 - b.x, dy = b.y2 - b.y, dz = b.z2 - b.z; if (b.k === 'shot') A.push(C.streak, b.x, b.y, b.z, 1, .2, 0, 1, .75, .35, k, 2, dx, dy, dz); else if (b.k === 'bolt') { A.push(C.bolt, b.x, b.y, b.z, 1, rnd(.9, 1.7) * (rnd() < .5 ? 1 : -1), 0, .62, .45, 1, k, 2, dx, dy, dz); A.push(C.bolt, b.x, b.y, b.z, 1, .5, 0, 1, 1, 1, k, 2, dx, dy, dz); } else { A.push(C.streak, b.x, b.y, b.z, 1, .9 * k, 0, 1, .16, .5, .7 * k, 2, dx, dy, dz); A.push(C.streak, b.x, b.y, b.z, 1, .22, 0, 1, .85, 1, k, 2, dx, dy, dz); } }
+  /* coins */
+  let ci = 0; for (const c of coins) { if (ci >= 170) break; put(coinM, ci, c.x, c.y + (c.set ? Math.sin(c.t) * .08 : 0), c.z, .95, c.t); tint(coinM, ci++, 1, 1, 1); if (c.z > -45) { G.push(C.shadow, c.x, .018, c.z, .7, .5, 0, 0, 0, 0, .5); if (Math.sin(c.t * 1.3 + c.x * 7) > .93) A.push(C.star, c.x + .1, c.y + .15, c.z + .1, .55, .55, c.t, 1, .95, .7, .9); } } flush(coinM, ci);
+  /* road objects */
+  for (const t of things) { const o = t.o; o.position.z = t.z; const s = 1 + Math.max(0, t.flash) * .7; o.scale.set(s, s, 1); if (t.spin) t.spin.rotation.y = time * 1.7; if (t.t === 'crate') { t.lab.set(short(t.hp)); const c = t.what === 'gun' ? [1, .7, .2] : [.2, .75, 1]; A.push(C.glow, t.x, .04, t.z, 5, 4, 0, ...c, .3, 1); A.push(C.streak, t.x, .1, t.z, 1, 2.6, 0, ...c, .22, 2, 0, 6, 0); }
+    if (t.t === 'gate') t.pm.uniforms.k.value = t.fade ? Math.max(0, t.fade) : 1; if (t.fade && t.lab) t.lab.material.opacity = Math.max(0, t.fade); if (t.t === 'barrel') G.push(C.shadow, t.x, .02, t.z, 1.5, 1.2, 0, 0, 0, 0, .8); if (t.t === 'pickup') { t.spr.position.y = 1.5 + Math.sin(time * 3) * .14; A.push(C.glow, t.x, 1.5, t.z - .2, 3.4, 3.4, 0, 1, .75, .3, .5); A.push(C.ring, t.x, .05, t.z, 2.4 + Math.sin(time * 5) * .3, 2.4, 0, 1, .8, .3, .9, 1); A.push(C.streak, t.x, .1, t.z, 1, 1.6, 0, 1, .8, .4, .4, 2, 0, 7, 0); } }
+  /* drones and robot */
+  let di = 0, ro = 0; if (run.up.drone && !(run.ended && !run.win)) for (let i = 0; i < Math.ceil(run.up.drone / 3); i++) { const P = dronePos(i); put(droneM, di, P.x, P.y, P.z, 1.25, 0, 1.25, 1.25, -.1); tint(droneM, di++, 1, 1, 1); for (const a of [-1, 1]) for (const b of [-1, 1]) { put(rotorM, ro, P.x + a * .9, P.y + .1, P.z + b * .48, 1, time * 40 * a); tint(rotorM, ro++, 1, 1, 1); } G.push(C.shadow, P.x, .02, P.z, 1.3, 1, 0, 0, 0, 0, .4); } flush(droneM, di); flush(rotorM, ro);
+  Bot.draw(run.robot); FX.end();
+  const k = calm ? 0 : shake * shake * .5; lift += ((mode === 'menu' ? 1 : 0) - lift) * .06; camX += (run.x * .16 - camX) * .12;
+  cam.position.set(camBase.x + camX + rnd(-k, k), camBase.y + rnd(-k, k) - lift * camBase.y * .42, camBase.z - lift * 3.5); cam.rotation.set(-camPitch + lift * .13, 0, calm ? 0 : -(run.vx || 0) * .0012); cam.updateMatrixWorld();
+  R.render(scene, cam); hud();
+}
