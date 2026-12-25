@@ -25,11 +25,11 @@ const Sound = (() => {
     if (!ac || !save.sfx || quiet || ac.state !== 'running') return; const t = ac.currentTime, r = rnd(.92, 1.08);
     const gate = g => { if (t - (last['_' + k] || -9) < g) return false; last['_' + k] = t; return true; };
     switch (k) {
-      case 'shot': { const [f, v, q, g] = [['pistol', .34, 1, .07], ['pistol', .26, 1.25, .065], ['shotgun', .4, 1.1, .11], ['rifle', .42, 1, .07], null, ['rifle', .32, 1.3, .05], ['shotgun', .34, .7, .14], ['plasma', .26, 1.5, .1], ['plasma', .3, 1.05, .08], ['plasma', .5, .6, .2]][x] || []; if (x === 4) { if (gate(.12)) hiss(520 + rnd(200), .16, .2, .5); } else sample(f, v, q * r, g); break; }
+      case 'shot': { const [f, v, q, g] = [['pistol', .34, 1, .07], ['pistol', .26, 1.25, .065], ['shotgun', .4, 1.1, .11], ['rifle', .42, 1, .07], null, ['rifle', .32, 1.3, .05], ['shotgun', .34, .7, .14], ['plasma', .26, 1.5, .1], ['plasma', .3, 1.05, .08], ['plasma', .5, .6, .2]][x] || []; if (x === 4) { if (gate(.12)) hiss(520 + rnd(200), .16, .2, .5); } else if (x === 10) { if (gate(.09)) { hiss(5200, .13, .09, 5); tone(2300 * r, 1500, .028, .13, 'sawtooth'); } } else if (x === 11) { if (gate(.16)) { tone(170 * r, 42, .24, .34, 'sine'); hiss(300, .1, .25, 1); } } else if (x === 12) { if (gate(.1)) { sample('plasma', .3, .5 * r, .1); tone(1300 * r, 120, .05, .2, 'sawtooth'); } } else sample(f, v, q * r, g); break; }
       case 'hit': sample('hit', .22, r, .06); break;
       case 'boom': sample('boom', x || .5, r, .1); break;
       case 'coin': sample('coin', .3, 1 + Math.min(.5, (x || 0) * .04), .045); break;
-      case 'horde': case 'roar': case 'robot': case 'jet': case 'cock': case 'heli': case 'tank': case 'scream': sample(k, { heli: .6, tank: .5, scream: .6, horde: .5, roar: .8, robot: .8, jet: .6, cock: .8 }[k], k === 'cock' || k === 'heli' ? 1 : r, .3); break;
+      case 'horde': case 'roar': case 'robot': case 'jet': case 'cock': case 'heli': case 'tank': case 'scream': sample(k, { heli: .6, tank: .5, scream: x || .6, horde: .5, roar: .8, robot: .8, jet: .6, cock: .8 }[k], k === 'cock' || k === 'heli' ? 1 : r, .3); break;
       case 'ding': if (gate(.07)) tone(700 + rnd(80), 980, .05, .06); break;
       case 'clank': if (gate(.07)) { hiss(3200, .12, .05, 4); tone(1900, 1300, .05, .06, 'square'); } break;
       case 'good': [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .11, .14, 'triangle', t + i * .055)); break;
