@@ -19,6 +19,9 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 - The helicopter power-up lifts the squad out of reach for 10 seconds.
 - The tank (10,000 coins) kills any ordinary zombie with one shell. The robot (20,000 coins) follows the squad and shoots.
 - You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, the run is over and the next one starts from zero: level 1, no coins, no upgrades, tank or robot. Only your best level is kept, as a record to beat.
+- Gates come in rows of two, in rows of three about a quarter of the time, and sometimes as a single one that slides across the road. They change your dudes (+, −, ×2, ÷2), damage, fire rate, gun level, shield or coins. "?" is a gamble, and orange trades dudes for damage.
+- Power-ups: rage, shield, jackpot, medic, air strike, helicopter, grenade rain and freeze. About a quarter of the time you pick one of three.
+- From level 28 zombies outgrow the robot, drones and grenades, and bites cost big squads more, so a strong run can still end (`late` and `crowd` in `js/game.js`).
 - Hordes get harder faster after level 10. Levels 11 to 20 are softened by 12% (`ease` in `js/game.js`).
 
 ## Files

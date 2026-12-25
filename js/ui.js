@@ -21,7 +21,7 @@ function hud() {
   setText($('pName'), boss ? (boss.big ? 'Giant ' + boss.B.name.replace('The ', '') : boss.B.name) : 'Level ' + run.L); setText($('pSub'), boss ? boss.guard ? 'Shielded' : boss.stun > 0 ? 'Stunned' : '' : World.name);
   const k = boss ? Math.max(0, boss.hp / boss.max) : run.ended ? 1 : Math.min(1, run.dist / (run.len - SPAWN)); $('fill').style.transform = `scaleX(${k})`; $('ghost').style.transform = `scaleX(${boss ? k : 1})`;
   const g = gunName(); if (g !== gunWas) { gunWas = g; $('gun').classList.remove('new'); void $('gun').offsetWidth; $('gun').classList.add('new'); setText($('gName'), g); html($('gPips'), GUNS.map((_, i) => `<i class="${i <= run.gun ? 'on' : ''}"></i>`).join('')); }
-  html($('chips'), (run.heli > 0 ? `<span class="h">In the air ${Math.ceil(run.heli)}</span>` : '') + (run.rage > 0 ? `<span>Rage ${Math.ceil(run.rage)}</span>` : '') + (run.shield > 0 ? `<span class="s">Shield ${Math.ceil(run.shield)}</span>` : ''));
+  html($('chips'), (run.heli > 0 ? `<span class="h">In the air ${Math.ceil(run.heli)}</span>` : '') + (run.ice > 0 ? `<span class="h">Freeze ${Math.ceil(run.ice)}</span>` : '') + (run.rain > 0 ? `<span>Grenades ${Math.ceil(run.rain)}</span>` : '') + (run.rage > 0 ? `<span>Rage ${Math.ceil(run.rage)}</span>` : '') + (run.shield > 0 ? `<span class="s">Shield ${Math.ceil(run.shield)}</span>` : ''));
   setText($('sN'), String(run.strikes)); const no = run.strikes < 1 || !!run.ended; if ($('bStrike').disabled !== no) $('bStrike').disabled = no;
   if (!$('hint').hidden && run.dist > (run.L > 1 ? 45 : 26)) $('hint').hidden = true;
 }
