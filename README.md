@@ -34,7 +34,7 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 | `js/ui.js` | Menus, shop, heads-up display, controls, main loop. |
 | `js/world.js` | The twenty sceneries. |
 | `js/gear.js` | Guns, crates, gates, drone, robot, tank and helicopter models. |
-| `js/fx.js`, `js/vat.js`, `js/audio.js`, `js/core.js` | Particles, animated characters, sound, shared helpers. |
+| `js/fx.js`, `js/vat.js`, `js/audio.js`, `js/core.js` | Particles, skinned characters and their moves, sound, shared helpers. |
 
 `window.AdGame` gives test hooks, including an autopilot (`AdGame.pilot()`).
 

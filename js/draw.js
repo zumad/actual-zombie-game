@@ -1,8 +1,10 @@
 /* Turns the state from game.js into pictures: crowds, guns, road objects, effects, camera and the heads-up display. */
 const CR = {}, WALK = ['walker1', 'walker2', 'walker3', 'walker4', 'runner', 'riot', 'brute'];
+/* [first frame, frames, seconds, metres per loop] of a clip, once its model is loaded */
+const clipOf = (id, c) => CR[id] && CR[id].m.h.clips[c];
 const bossCrowd = {};
 const loadBoss = id => bossCrowd[id] || (bossCrowd[id] = track(VAT.load(id)).then(m => { const c = VAT.crowd(m, 2, { glow: 3 }); scene.add(c); CR[id] = c; return c; }).catch(e => { delete bossCrowd[id]; throw e; }));
-const loadCrowd = async (id, hi, lo, glow, rim) => { const m = await track(VAT.load(id)), l = await track(VAT.load(id + '_lo', m.map)); CR[id] = VAT.crowd(m, hi, { glow, rim }); CR[id + '_lo'] = VAT.crowd(l, lo, { glow, rim }); scene.add(CR[id], CR[id + '_lo']); };
+const loadCrowd = async (id, hi, lo, glow, rim) => { const m = await track(VAT.load(id)), l = await track(VAT.load(id + '_lo', m)); CR[id] = VAT.crowd(m, hi, { glow, rim }); CR[id + '_lo'] = VAT.crowd(l, lo, { glow, rim }); scene.add(CR[id], CR[id + '_lo']); };
 /* zombies that only show up on later levels are fetched when the run gets there */
 const lateCrowd = {};
 const loadLate = L => Promise.all(freshBy(L).map(f => lateCrowd[f.zom] || (lateCrowd[f.zom] = loadCrowd(f.zom, 14, 40, 3).catch(e => { delete lateCrowd[f.zom]; throw e; }))));
@@ -72,12 +74,12 @@ const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.ceil(
 let lift = 0, camX = 0;
 function draw() {
   FX.begin(); Things.uT.value = time; const A = FX.add, N = FX.norm, G = FX.ground, C = FX.C; World.draw(); FX.draw(); const n = {}; for (const k in CR) n[k] = 0;
-  const actor = (id, x, y, z, s, ry, clip, ph, f, rx, once) => { const c = CR[id]; if (!c) return; const i = n[id]; if (i >= c.max) return; n[id]++; put(c, i, x, y, z, s, ry, s, s, rx || 0); tint(c, i, f, f, f); VAT.frame(c, i, clip, ph, once); };
+  const actor = (id, x, y, z, s, ry, clip, ph, f, rx, once, clip2, ph2, once2, k) => { const c = CR[id]; if (!c) return; const i = n[id]; if (i >= c.max) return; n[id]++; put(c, i, x, y, z, s, ry, s, s, rx || 0); tint(c, i, f, f, f); VAT.frame(c, i, clip, ph, once, clip2, ph2, once2, k, z < -40); };
   /* squad */
-  const still = (boss && boss.arrived || run.ended) && Math.abs(run.vx || 0) < .8, gm = gunM[run.gun], glow = run.rage > 0 ? 1.5 + Math.sin(time * 18) * .3 : 1; let gi = 0;
+  const still = (boss && boss.arrived || run.ended) && Math.abs(run.vx || 0) < .8, gm = gunM[run.gun], glow = run.rage > 0 ? 1.5 + Math.sin(time * 18) * .3 : 1; let gi = 0; run.halt = clamp((run.halt || 0) + (still ? .09 : -.09), 0, 1);
   men.forEach((m, i) => {
     const s = (m.pop < 1 ? .3 + m.pop * (1.9 - m.pop * 1.2) : 1) * 1.0, y = run.lift + (run.win && run.ended ? Math.abs(Math.sin((m.ph + i * .13) * 5)) * .45 : 0), ry = clamp(-m.lx * .07, -.5, .5), lean = -m.rec * .05;
-    actor(i < 34 ? 'dude' : 'dude_lo', m.x, y, m.z, s, Math.PI + ry, still ? 'aim' : 'run', still ? m.ph * .16 : m.ph, glow); if (gi < MAXMEN) { put(gm, gi, m.x + (.10 * Math.cos(ry) - .30 * Math.sin(ry)) * s, y + 1.22 * s, m.z - (.30 * Math.cos(ry) + .1 * Math.sin(ry)) * s + m.rec * .09, s, ry, s, s, m.rec * .07); tint(gm, gi++, glow, glow, glow); }
+    actor(i < 34 ? 'dude' : 'dude_lo', m.x, y, m.z, s, Math.PI + ry, run.halt === 1 ? 'aim' : 'run', run.halt === 1 ? m.ph * .25 : m.ph, glow, 0, false, 'aim', m.ph * .25, false, run.halt === 1 ? 0 : run.halt); if (gi < MAXMEN) { put(gm, gi, m.x + (.10 * Math.cos(ry) - .30 * Math.sin(ry)) * s, y + 1.22 * s, m.z - (.30 * Math.cos(ry) + .1 * Math.sin(ry)) * s + m.rec * .09, s, ry, s, s, m.rec * .07); tint(gm, gi++, glow, glow, glow); }
     if (run.lift < .3) G.push(C.shadow, m.x, .016, m.z + .12, 1.05, .9, 0, 0, 0, 0, .75);
   }); gunM.forEach(g => flush(g, g === gm ? gi : 0));
   flashLight.intensity = calm ? 0 : (run.light || 0) * 1.7; if (run.gc && run.gc[run.gun]) flashLight.color.copy(run.gc[run.gun]); flashLight.position.set(run.x, 2.2, -2.2 - Math.sqrt(men.length) * .3);
@@ -90,11 +92,12 @@ function draw() {
   } flush(deckM, on ? 1 : 0); flush(heliM, on ? 2 : 0); flush(bladeM, on ? 2 : 0); }
   if (run.shield > 0) { const R0 = radius() * 2 + 1.5; A.push(C.ring, run.x, .05 + run.lift, .6, R0, R0, 0, .25, .65, 1, .7, 1); A.push(C.ring, run.x, 1.1 + run.lift, .6, R0 * 1.05, 3.6, 0, .25, .65, 1, .28); }
   /* zombies, near ones in full detail */
-  for (const z of zs) { const near = z.z > -27, id = near && n[z.m] < CR[z.m].max ? z.m : z.m + '_lo', f = z.fl > 0 ? 2.8 : 1, r = Math.max(0, z.rise); actor(id, z.x, -1.7 * r, z.z, z.s, z.z > -16 ? clamp((run.x - z.x) * .12, -.6, .6) : z.w * .12, 'walk', z.ph, f); if (run.ice > 0 && z.z > -45) A.push(C.glow, z.x, 1, z.z + .3, 1.7, 2.6, 0, .3, .7, 1, .4 * Math.min(1, run.ice)); if (z.z > -52 && r < .3) G.push(C.shadow, z.x, .016, z.z + .1, 1.15 * z.s, .95 * z.s, 0, 0, 0, 0, .7); if (r > 0) G.push(C.scorch, z.x, .02, z.z, 1.7, 1.7, z.ph, .03, .025, .02, .8);
+  for (const z of zs) { const near = z.z > -27, id = near && n[z.m] < CR[z.m].max ? z.m : z.m + '_lo', f = z.fl > 0 ? 2.8 : 1, r = Math.max(0, z.rise); { const g = z.k > .99, h = z.kick * z.kick * (z.t === 'brute' || z.t === 'bloater' ? .1 : .2); actor(id, z.x, -1.7 * r, z.z, z.s, z.ry + h * z.kx, g ? 'grab' : 'walk', z.ph, f, -h, false, 'grab', z.ph, false, g ? 0 : z.k * z.k * (3 - 2 * z.k)); } if (run.ice > 0 && z.z > -45) A.push(C.glow, z.x, 1, z.z + .3, 1.7, 2.6, 0, .3, .7, 1, .4 * Math.min(1, run.ice)); if (z.z > -52 && r < .3) G.push(C.shadow, z.x, .016, z.z + .1, 1.15 * z.s, .95 * z.s, 0, 0, 0, 0, .7); if (r > 0) G.push(C.scorch, z.x, .02, z.z, 1.7, 1.7, z.ph, .03, .025, .02, .8);
     if (z.rush > 0 && z.z > -45) A.push(C.glow, z.x, .05, z.z, 1.9, 1.7, 0, 1, .06, .14, .55 * Math.min(1, z.rush), 1); if (z.t === 'bloater' && z.z > -45) A.push(C.glow, z.x, 1.2, z.z + .4, 2.3, 2.3, 0, .35, .9, .05, .2 + .1 * Math.sin(time * 7 + z.x));
     if (z.t !== 'walker' && z.t !== 'runner' && z.hp < z.max && z.z > -40) { const w = 1.1 * z.s; N.push(C.streak, z.x - w / 2, 2.15 * z.s, z.z, w, .17, 0, .02, .02, .03, .8, 2, w, 0, 0); A.push(C.streak, z.x - w / 2, 2.15 * z.s, z.z + .02, w, .13, 0, 1, .15, .1, 1, 2, w * z.hp / z.max, 0, 0); } }
-  for (const d of dead) { const boss0 = d.t === 'boss', id = boss0 ? d.id : d.t === 'dude' || d.z < -27 || n[d.t] >= CR[d.t].max - 5 ? d.t + '_lo' : d.t, a = d.a, sink = d.l < .5 ? (.5 - d.l) * .9 * d.s : 0; actor(id, d.x, d.y + Math.sin(Math.min(a, 1.5)) * .14 * d.s - sink, d.z, d.s, d.ry + (d.t === 'dude' ? Math.PI : 0), d.t === 'dude' ? 'run' : 'walk', d.ph, .8, (d.t === 'dude' ? -1 : -1) * a); }
-  if (boss) { const b = boss, f = b.fl > 0 ? 1.7 : b.guard ? .85 : 1; actor(b.B.id, b.x, b.y, b.z, b.s, clamp((run.x - b.x) * .06, -.4, .4), b.atk ? 'atk' : 'walk', b.atk || b.ph, f, 0, !!b.atk); G.push(C.shadow, b.x, .02, b.z + .2, b.s * 1.7, b.s * 1.3, 0, 0, 0, 0, .85 - Math.min(.5, b.y * .08)); const u = b.s / 2.55;
+  for (const d of dead) { const lo = d.id + '_lo', id = CR[lo] && (d.id === 'dude' || d.z < -27 || n[d.id] >= CR[d.id].max - 5) ? lo : d.id, q = clipOf(d.id, d.c), sink = d.l < .5 ? (.5 - d.l) * .9 * d.s : 0, k = Math.max(0, 1 - d.at / .14); if (!q) continue;
+    actor(id, d.x, d.y - sink, d.z, d.s, d.ry, d.c, d.at / (q[2] * d.slow), .8, 0, true, d.from, d.ph, !!d.once, k * k * (3 - 2 * k)); }
+  if (boss) { const b = boss, f = b.fl > 0 ? 1.7 : b.guard ? .85 : 1; actor(b.B.id, b.x, b.y, b.z, b.s, b.ry || 0, b.an ? b.an.c : 'run', b.an ? b.an.t : 0, f, 0, !!b.an && b.an.c === 'atk', b.was && b.was.c, b.was && b.was.t, !!b.was && b.was.c === 'atk', b.was ? b.mix * b.mix * (3 - 2 * b.mix) : 0); G.push(C.shadow, b.x, .02, b.z + .2, b.s * 1.7, b.s * 1.3, 0, 0, 0, 0, .85 - Math.min(.5, b.y * .08)); const u = b.s / 2.55;
     if (b.guard) { A.push(C.ring, b.x, 2.3 * u, b.z + 1.6 * u, 5.4 * u, 6 * u, time * .4, .3, .7, 1, .55 + Math.sin(time * 7) * .15); A.push(C.glow, b.x, 2.3 * u, b.z + 1.5 * u, 6 * u, 6 * u, 0, .15, .45, 1, .28); }
     if (b.stun > 0) for (let i = 0; i < 4; i++) { const a = time * 5 + i * 1.57; A.push(C.star, b.x + Math.cos(a) * 1.1 * u, b.y + b.s * 1.95, b.z + Math.sin(a) * .6, .6 * u, .6 * u, a, 1, .9, .3, .9); }
     if (b.k === 3 && b.atk > .3 && b.lanes) for (const x of b.lanes) A.push(C.streak, b.x - .5, b.s * 1.1, b.z + 1.6, 1, 1.6, 0, 1, .45, .1, .8, 2, x - b.x + .5, -b.s * 1.1, 13); }
