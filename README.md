@@ -28,7 +28,7 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 - **Roads:** every three levels you take the safe road or the cursed one: 25% more zombies, 20% tougher, double coins.
 - **Surprise levels:** from level 4, about a quarter of the levels have thick fog, tiny fast zombies, a coin rush or two bosses. Never two in a row, never on a giant level.
 - **Fast start:** once you have reached level 10 a new run can start there, with the upgrades in `KIT` and three perk picks.
-- **Daily run:** one life and one attempt a day, from level 6 with fixed gear. The date seeds the dice, so leaders, perk offers, gates and hordes are the same for everyone. It runs next to the normal run and never touches it. Scores and streaks stay on the device, there is no online leaderboard.
+- **Daily run:** one life and one attempt a day, from level 6 with fixed gear. The date seeds the dice, so leaders, perk offers, gates and hordes are the same for everyone. It runs next to the normal run and never touches it. Closing the page during a level is forgiven once, the second time ends the run. Scores and streaks stay on the device, there is no online leaderboard.
 - **Missions and collection:** fourteen missions unlock leaders, perks and squad colours. The collection has 37 entries, seven of them golden zombies. About three in ten levels hide one.
 - Hordes get harder faster after level 10. Levels 11 to 20 are softened by 12% (`ease` in `js/game.js`).
 
