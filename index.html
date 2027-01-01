@@ -42,7 +42,7 @@
   <div class="foot">
     <div id="world"></div>
     <button id="bPlay" class="big">Play</button>
-    <button id="bShop" class="alt">Upgrades <span id="afford"></span></button>
+    <div class="two"><button id="bShop" class="alt">Upgrades <span id="afford" class="num"></span></button><button id="bDaily" class="alt">Daily run</button><button id="bGoals" class="alt low">Missions</button><button id="bBook" class="alt low">Collection</button></div>
   </div>
 </main>
 
@@ -53,12 +53,27 @@
   <div class="foot"><button id="bNext" class="big">Play</button></div>
 </section>
 
+<section id="choose" class="screen solid" hidden aria-label="Make a choice">
+  <header class="bar"><button class="sq" id="pickBack" aria-label="Back to the menu"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8 1.8-1.8L10.6 12l6.2-6.2z"/></svg></button></header>
+  <div id="pickTop"></div>
+  <div id="pickCards"></div>
+</section>
+
+<section id="book" class="screen solid" hidden aria-label="Missions and collection">
+  <header class="bar"><button class="sq" id="bookBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8 1.8-1.8L10.6 12l6.2-6.2z"/></svg></button><h2 id="bookT">Missions</h2><b id="bookN"></b></header>
+  <div id="btabs" role="tablist"></div>
+  <div id="bookList"></div>
+</section>
+
+<section id="share" class="screen" hidden aria-label="Share your run"><img id="cardImg" alt=""><div class="foot"><button id="sGo" class="big">Share</button><div class="two"><button id="sCopy" class="alt low">Copy text and link</button><button id="sBack" class="alt low">Back</button></div></div></section>
+
 <section id="result" class="screen" hidden><div class="panel" id="resBox"></div></section>
 
 <section id="settings" class="screen" hidden><div class="panel">
   <h2 id="setT">Settings</h2>
   <label>Music<input id="vMusic" type="range" min="0" max="1" step=".05"></label>
   <label>Effects<input id="vSfx" type="range" min="0" max="1" step=".05"></label>
+  <div id="mine"></div>
   <button id="bResume" class="big">Done</button>
   <button id="bQuit" class="alt" hidden>Give up level (uses a try)</button>
   <button id="bWipe" class="link">Start over from zero</button>
@@ -73,7 +88,9 @@
 <script src="js/fx.js"></script>
 <script src="js/world.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/runs.js"></script>
 <script src="js/game.js"></script>
 <script src="js/draw.js"></script>
+<script src="js/menus.js"></script>
 <script src="js/ui.js"></script>
 </body></html>

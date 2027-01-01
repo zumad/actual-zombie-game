@@ -18,11 +18,18 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 - Air strikes carry over between levels. Clearing a level adds one, up to the limit you can carry.
 - The helicopter power-up lifts the squad out of reach for 10 seconds.
 - The tank (10,000 coins) kills any ordinary zombie with one shell. The robot (20,000 coins) follows the squad and shoots.
-- You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, the run is over and the next one starts from zero: level 1, no coins, no upgrades, tank or robot. Only your best level is kept, as a record to beat.
+- You get three tries per run. Dying loses the coins from that level only. Finishing a scenery (three levels) gives a try back. When the tries run out, the run is over and the next one starts from zero: level 1, no coins, no upgrades, tank or robot. Your best level, missions, unlocks and collection are kept. None of those make the next run stronger.
 - Levels 15, 25 and 35 each bring a new gun and a new zombie, announced the first time you meet them (`FRESH` in `js/game.js`). Bloaters (15) explode and take nearby zombies with them, or your dudes if they get close. Spitters (25) keep their distance and spit acid. Screamers (35) make the zombies around them sprint. The guns are Sawblades that bounce from zombie to zombie, a Gravity gun that drags them into a pile, and a Sky laser that strikes from orbit. The first gun crate on those levels always holds the new gun.
 - Gates come in rows of two, in rows of three about a quarter of the time, and sometimes as a single one that slides across the road. They change your dudes (+, −, ×2, ÷2), damage, fire rate, gun level, shield or coins. "?" is a gamble, and orange trades dudes for damage.
 - Power-ups: rage, shield, jackpot, medic, air strike, helicopter, grenade rain and freeze. About a quarter of the time you pick one of three.
 - From level 28 zombies outgrow the robot, drones and grenades, and bites cost big squads more, so a strong run can still end (`late` and `crowd` in `js/game.js`).
+- **Leaders:** every run offers three of the twenty squad leaders at random (`LEADERS` in `js/runs.js`). Four have to be unlocked first.
+- **Perks:** every beaten boss gives a pick of three perks that stack until the run ends. Six pairs switch on something extra (`COMBOS`). Zombies gain 8% health per perk for the first ten and 24% for each one after that (`PERK_HP`), because without it a long run could not be lost.
+- **Roads:** every three levels you take the safe road or the cursed one: 25% more zombies, 20% tougher, double coins.
+- **Surprise levels:** from level 4, about a quarter of the levels have thick fog, tiny fast zombies, a coin rush or two bosses. Never two in a row, never on a giant level.
+- **Fast start:** once you have reached level 10 a new run can start there, with the upgrades in `KIT` and three perk picks.
+- **Daily run:** one life and one attempt a day, from level 6 with fixed gear. The date seeds the dice, so leaders, perk offers, gates and hordes are the same for everyone. It runs next to the normal run and never touches it. Scores and streaks stay on the device, there is no online leaderboard.
+- **Missions and collection:** fourteen missions unlock leaders, perks and squad colours. The collection has 37 entries, seven of them golden zombies. About three in ten levels hide one.
 - Hordes get harder faster after level 10. Levels 11 to 20 are softened by 12% (`ease` in `js/game.js`).
 
 ## Files
@@ -30,6 +37,8 @@ The zombie crowd runner from the fake mobile ads, as a real game. Slide the squa
 | File | What it holds |
 | --- | --- |
 | `js/game.js` | The rules. Guns, zombies, horde size, bosses and shop prices are in the tuning block at the top. |
+| `js/runs.js` | Leaders, perks, surprise levels, missions, collection and the daily run: the lists and the bookkeeping. |
+| `js/menus.js` | Screens around a run: choices, result, daily run, missions, collection, share card. |
 | `js/draw.js` | Draws the crowd, bosses, bullets and coins. |
 | `js/ui.js` | Menus, shop, heads-up display, controls, main loop. |
 | `js/world.js` | The twenty sceneries. |
