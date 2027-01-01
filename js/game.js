@@ -255,7 +255,7 @@ function useGate(g) {
   for (const q of g.row) if (q !== g) q.fade = 1; let k = g.kind;
   if (k === 'luck') { const r = rnd(); [k, g.v] = r < .3 ? ['mul', 2] : r < .55 ? ['add', g.v * 2] : r < .72 ? ['gun', 2] : r < .86 ? ['coins', Math.round(coinValue(run.L) * 30)] : ['add', -Math.round(run.n * .25)]; }
   if (k === 'add') { let v = Math.floor(g.v); if (v < 0 && aloft()) return; if (v >= 0) { v = Math.round(v * (1 + .1 * run.up.gate)); recruit(v); pop('+' + v, run.x, 2.4, 0, 'good'); snd('good'); } else { lose(-v, run.x, 0, true); pop('−' + -v, run.x, 2.4, 0, 'bad'); snd('bad'); } }
-  else if (k === 'mul') { const v = Math.round(run.n * (g.v - 1) * (1 + .1 * run.up.gate)); recruit(Math.min(v, 45 + run.L * 7)); pop('×' + g.v, run.x, 2.4, 0, 'good'); snd('good'); }
+  else if (k === 'mul') { const v = Math.round(run.n * (g.v - 1) * (1 + .1 * run.up.gate)); recruit(v); pop('×' + g.v, run.x, 2.4, 0, 'good'); snd('good'); }
   else if (k === 'half') { if (aloft()) return; lose(Math.floor(run.n / 2), run.x, 0, true); pop('÷2', run.x, 2.4, 0, 'bad'); snd('bad'); }
   else if (k === 'gun') { run.mk += g.v; restock(); pop(gunName(), run.x, 2.4, 0, 'perk'); snd('cock'); snd('good'); }
   else if (k === 'shield') { run.shield += g.v; pop('Shield +' + g.v, run.x, 2.4, 0, 'good'); snd('good'); }
