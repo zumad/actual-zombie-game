@@ -39,7 +39,7 @@ function snap() { // the last moment of the run, for the share card
 function finish() {
   const { win, L, kills } = run, got = Math.round(run.coins), box = $('resBox'), day = save.day.on, wide = win && L % WORLD === 0, fo = foes(), hp = fo.length ? Math.max(1, Math.ceil(100 * fo.reduce((a, b) => a + b.hp, 0) / fo.reduce((a, b) => a + b.max, 0))) : 0, way = Math.floor(100 * Math.min(1, run.dist / (run.len - SPAWN)));
   const rec = save.rec, lead = save.lead, by = run.by, last = win || window.NOSNAP ? null : snap(); let over = false, bonus = false, best = false, daily = null;
-  mode = 'menu'; wipe(); Sound.landed(); save.peak = Math.max(save.peak, run.peak); save.kills += kills; const peak = save.peak, all = save.kills; if (day) save.day.score += dayScore(win, kills);
+  mode = 'menu'; wipe(); Sound.landed(); save.peak = Math.max(save.peak, run.peak); save.kills += kills; gain('dead', kills); save.day.in = 0; const peak = save.peak, all = save.kills; if (day) save.day.score += dayScore(win, kills);
   if (win) { save.coins += got; reach('rich', save.coins); if (run.road === 'curse') gain('curse'); save.lvl = L + 1; if (!day) { save.best = Math.max(save.best, save.lvl); reach('far', save.best); } save.strikes = Math.min(strikeCap(save.up.strike), save.strikes + 1); if (wide && save.lives < maxLives()) { save.lives++; bonus = true; } planNext(L + 1); }
   else { save.lives--; if (save.lives < 1) { over = true; if (day) { best = endDaily(L); daily = { ...save.day }; } else startRun(); } }
   store(); box.parentNode.dataset.win = win; box.className = 'panel ' + (win ? 'win' : 'lost'); shownAt = performance.now();

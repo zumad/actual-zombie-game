@@ -59,12 +59,13 @@ $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) retur
 $('cards').onclick = e => { const b = e.target.closest('[data-k]'); b && buy(b.dataset.k); };
 
 /* ---------- a level from start to finish ---------- */
-let busy = false;
+let busy = false; // a level is loading: no click may change the run under it
+document.addEventListener('click', e => { if (busy) { e.stopPropagation(); e.preventDefault(); } }, true);
 const prepare = L => Promise.all([World.load(envOf(L)), loadBoss(BOSSES[bossOf(L)].id), loadLate(L), save.odd === 'twins' && L === save.lvl ? loadBoss(BOSSES[twinOf(L)].id) : 0]).then(([p]) => p);
 async function play() {
-  if (busy) return; if (nextTodo()) return show('choose'); busy = true; Sound.wake(); const L = save.lvl, bs = [$('bPlay'), $('bNext')], t = setTimeout(() => bs.forEach(b => setText(b, 'Loading')), 150);
+  if (busy) return; if (nextTodo()) return show('choose'); busy = true; Sound.wake(); const L = save.lvl, bs = [$('bPlay'), $('bNext')], t = setTimeout(() => { bs.forEach(b => setText(b, 'Loading')); html($('pickTop'), '<h2>Loading</h2>'); html($('pickCards'), ''); }, 150);
   try { World.use(envOf(L), await prepare(L)); } catch (e) { clearTimeout(t); busy = false; show('home'); bs.forEach(b => setText(b, 'Could not load, tap to retry')); return; }
-  clearTimeout(t); busy = false; wipe(); show(null); paused = false; mode = 'play'; gunWas = ''; reset(L, false); Sound.duck = 1; document.activeElement && document.activeElement.blur();
+  clearTimeout(t); busy = false; wipe(); show(null); paused = false; mode = 'play'; gunWas = ''; if (save.day.on) { save.day.in = L; store(); } reset(L, false); Sound.duck = 1; document.activeElement && document.activeElement.blur();
   const odd = ODD[run.odd]; banner(odd ? odd.name : 'Level ' + L, odd ? odd.text : run.road === 'curse' ? 'Cursed road, double coins' : World.name, odd ? 'perk' : (L - 1) % WORLD ? '' : 'gold', odd ? 3 : 2.2); if (L < 3 || giant(L) && run.strikes) { $('hint').textContent = giant(L) ? 'Save your air strikes for the giant' : L === 2 ? 'Air strikes you do not use carry over. Save them for hard levels.' : matchMedia('(pointer:coarse)').matches ? 'Drag to move the squad' : 'Move with the mouse or arrow keys'; $('hint').hidden = false; }
   prepare(L + 1).catch(() => { });
 }

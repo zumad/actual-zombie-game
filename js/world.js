@@ -104,7 +104,7 @@ const World = (() => {
   /* thick fog: hides the painted horizon and anything further than about 30 metres */
   function mist(on) { const e = ENV[cur]; if (!e) return; foggy = on; const d = camBase.length(); scene.fog.near = on ? d : e.near; scene.fog.far = on ? d + 30 : e.far; bg.visible = !on; }
   function fit() { if (cur < 0) return; const e = ENV[cur], D = 420, a = innerWidth / innerHeight, need = 2 * D * Math.tan(cam.fov * Math.PI / 360) * a * 1.12, top = D * Math.tan(cam.fov * Math.PI / 360 - camPitch) * 1.25 + 4, H = Math.max(need / 3, top / (1 - e.hz)); bg.scale.set(H * 3, H, 1); bg.position.set(0, camBase.y + H * (.5 - e.hz), camBase.z - D); }
-  addEventListener('resize', fit);
+  addEventListener('resize', () => { fit(); mist(foggy); });
   function step(d, dt) { sc += d; uTime.value += dt; for (const p of items) p.z += d; }
   function draw() {
     const e = ENV[cur], hw = e.water ? 9.3 : ROAD + 1.15, E = edges[e.edge]; if (!e) return; const q0 = lin(e.et || '#ffffff');

@@ -83,9 +83,10 @@ function load(d) {
   for (const s of SHOP) if (Number.isFinite(d.up[s.k])) up[s.k] = clamp(Math.floor(d.up[s.k]), 0, s.max);
   if (old) { up.gun = [0, 1, 2, 3, 5, 6, 8][d.up.gun | 0] || 0; if (d.mute) save.music = save.sfx = 0; }
   const num = (v, a, b, f) => Number.isFinite(v) ? clamp(v, a, b) : f;
-  save.up = up; save.lvl = Math.floor(num(d.lvl, 1, 9999, 1)); save.best = Math.max(save.lvl, Math.floor(num(d.best, 1, 9999, 1))); save.coins = Math.floor(num(d.coins, 0, 1e12, 0));
+  save.up = up; save.lvl = Math.floor(num(d.lvl, 1, 9999, 1)); save.best = Math.max(Math.floor(num(d.day && d.day.on && d.park ? d.park.lvl : d.lvl, 1, 9999, 1)), Math.floor(num(d.best, 1, 9999, 1))); /* levels of a daily run are no record */ save.coins = Math.floor(num(d.coins, 0, 1e12, 0));
   save.strikes = Math.floor(num(d.strikes, 0, strikeCap(up.strike), 1 + up.strike));
   loadRuns(d, num); save.lives = old ? maxLives() : Math.floor(num(d.lives, 1, maxLives(), LIVES)); if (!old) { save.music = num(d.music, 0, 1, .7); save.sfx = num(d.sfx, 0, 1, .8); }
+  dropped();
 }
 /* leaders, perks, the daily run and everything collected. Saves from before these existed get a leader pick on their next level */
 function loadRuns(d, num) {
@@ -93,7 +94,7 @@ function loadRuns(d, num) {
   const runOf = (o, r) => { r.lead = LEADERS[o.lead] ? o.lead : ''; r.perks = count(o.perks, k => PERKS[k]); for (const k in r.perks) r.perks[k] = Math.min(PERKS[k].max, Math.floor(r.perks[k])); r.road = o.road === 'curse' || o.road === 'safe' ? o.road : ''; r.odd = ODD[o.odd] ? o.odd : ''; r.from = num(o.from, 1, 99, 1); r.rec = num(o.rec, 1, 9999, save.best); r.peak = num(o.peak, 0, 1e9, 0); r.kills = num(o.kills, 0, 1e9, 0);
     r.todo = Array.isArray(o.todo) ? o.todo.filter(t => t && (t.k === 'road' || t.k === 'perk' && (t.o === null || Array.isArray(t.o) && t.o.every(p => PERKS[p])) || t.k === 'lead' && Array.isArray(t.o) && t.o.length && t.o.every(p => LEADERS[p]))) : []; };
   save.done = count(d.done, k => MISSIONS[k]); save.prog = count(d.prog, k => MISSIONS[k]); save.seen = count(d.seen, () => true); save.skin = SKINS[d.skin] && isOpen('skin', d.skin) ? d.skin : 'plain';
-  const y = obj(d.day); save.day = { on: !!y.on, live: !!y.live, date: String(y.date || ''), score: num(y.score, 0, 1e9, 0), last: String(y.last || ''), streak: num(y.streak, 0, 1e5, 0), top: num(y.top, 0, 1e9, 0), was: y.was && Number.isFinite(y.was.score) ? y.was : null };
+  const y = obj(d.day); save.day = { on: !!y.on, live: !!y.live, in: num(y.in, 0, 9999, 0), drops: num(y.drops, 0, 9, 0), date: String(y.date || ''), score: num(y.score, 0, 1e9, 0), last: String(y.last || ''), streak: num(y.streak, 0, 1e5, 0), top: num(y.top, 0, 1e9, 0), was: y.was && Number.isFinite(y.was.score) ? y.was : null };
   if (d.park && d.park.up) { const p = { ...freshRun() }; for (const s of SHOP) p.up[s.k] = clamp(Math.floor(num(d.park.up[s.k], 0, s.max, 0)), 0, s.max); p.lvl = Math.floor(num(d.park.lvl, 1, 9999, 1)); p.lives = Math.floor(num(d.park.lives, 1, 9, 1)); p.coins = Math.floor(num(d.park.coins, 0, 1e12, 0)); p.strikes = Math.floor(num(d.park.strikes, 0, 9, 1)); runOf(d.park, p); save.park = p; } else save.park = null;
   if (!save.park) save.day.on = save.day.live = false;
   runOf(d, save); if (!save.lead && !save.todo.some(t => t.k === 'lead')) save.todo.unshift(offerLead());

@@ -125,7 +125,7 @@ const FAST = 10, DAILY_FROM = 6;
 /* upgrades a typical squad owns by then, measured with the test bot */
 const KIT = { 6: { men: 6, dmg: 5, rate: 4, crit: 2, armor: 2, magnet: 3, gate: 2, luck: 2, nade: 1, medic: 1 }, 10: { men: 9, dmg: 7, rate: 6, crit: 4, armor: 4, gun: 1, magnet: 4, gate: 3, luck: 4, nade: 2, drone: 2, medic: 3 } };
 const freshRun = () => ({ lvl: 1, lives: LIVES, strikes: 1, coins: 0, up: Object.fromEntries(SHOP.map(s => [s.k, 0])), lead: '', perks: {}, road: '', odd: '', todo: [], from: 1, rec: 1, peak: 0, kills: 0 });
-const freshMeta = () => ({ done: {}, prog: {}, seen: {}, skin: 'plain', day: { on: false, date: '', score: 0, last: '', streak: 0, top: 0, was: null }, park: null });
+const freshMeta = () => ({ done: {}, prog: {}, seen: {}, skin: 'plain', day: { on: false, in: 0, drops: 0, date: '', score: 0, last: '', streak: 0, top: 0, was: null }, park: null });
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayBefore = s => { const [y, m, d] = s.split('-').map(Number); return today(new Date(y, m - 1, d - 1, 12)); };
 const daySeed = (...a) => save.day.on ? [save.day.date, ...a].join('/') : null;
@@ -161,11 +161,16 @@ const dailyOpen = () => !!save.day.live || save.day.date !== today(), streakNow 
 function swapRun() { const mine = {}; for (const k of RUN_KEYS) mine[k] = save[k]; Object.assign(save, save.park); save.park = mine; save.day.on = !save.day.on; store(); }
 function enterDaily() {
   if (save.day.on) return; if (save.day.live) return swapRun(); // one is under way
-  const mine = {}; for (const k of RUN_KEYS) mine[k] = save[k]; save.park = mine; Object.assign(save.day, { on: true, live: true, date: today(), score: 0 });
+  const mine = {}; for (const k of RUN_KEYS) mine[k] = save[k]; save.park = mine; Object.assign(save.day, { on: true, live: true, date: today(), score: 0, in: 0, drops: 0 });
   Object.assign(save, freshRun()); save.lives = 1; save.rec = save.best; for (const k in KIT[DAILY_FROM]) save.up[k] = KIT[DAILY_FROM][k]; save.from = save.lvl = DAILY_FROM; save.strikes = 2;
   save.todo = [offerLead(), { k: 'perk', o: null }, { k: 'perk', o: null }]; store();
 }
 const dayScore = (won, kills) => kills + (won ? 250 : 0);
+/* the page went away in the middle of a daily level. Phones drop background tabs, so the first time is forgiven; the second time ends the run,
+   or reloading would be a free retry */
+function dropped() {
+  const d = save.day; if (!d.on || !d.in) return; const L = d.in; d.in = 0; if (d.drops++) endDaily(L); store();
+}
 /* the one attempt is over: score it and go back to the normal run */
 function endDaily(L) {
   const d = save.day; d.streak = d.last === dayBefore(d.date) ? d.streak + 1 : d.last === d.date ? d.streak : 1; d.last = d.date; const best = d.score > d.top; d.top = Math.max(d.top, d.score); d.live = false; d.was = { date: d.date, score: d.score, L };
