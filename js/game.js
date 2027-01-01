@@ -79,7 +79,7 @@ const cost = (s, n) => { const c = s.cost(n); return c < 100 ? Math.round(c / 5)
 const KEY = 'ad-game-1'; // same key as version 1, so old progress carries over
 const save = { v: 2, best: 1, ...freshRun(), ...freshMeta(), music: .7, sfx: .8 };
 function load(d) {
-  if (!d || !d.up) return; const old = d.v !== 2, up = { ...save.up };
+  if (!d || !d.up) { save.todo = [offerLead()]; return; } const old = d.v !== 2, up = { ...save.up };
   for (const s of SHOP) if (Number.isFinite(d.up[s.k])) up[s.k] = clamp(Math.floor(d.up[s.k]), 0, s.max);
   if (old) { up.gun = [0, 1, 2, 3, 5, 6, 8][d.up.gun | 0] || 0; if (d.mute) save.music = save.sfx = 0; }
   const num = (v, a, b, f) => Number.isFinite(v) ? clamp(v, a, b) : f;
