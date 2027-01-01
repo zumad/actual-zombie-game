@@ -18,30 +18,32 @@ function hud() {
   const on = mode === 'play'; $('hud').hidden = !on; $('num').hidden = !on || run.n < 1; $('hurt').style.opacity = on ? hurt * .8 : 0; if (!on) return;
   const [nx, ny] = screen(run.x, 2.25 + run.lift, radius() * -.3); setText($('num'), fmt(run.n)); $('num').style.transform = `translate(${nx}px,${ny}px) translate(-50%,-100%)`;
   setText($('hCoins'), fmt(run.coins)); hearts($('hearts')); const p = $('prog'), c = boss ? 'boss' + (boss.guard ? ' guard' : '') : ''; if (p.className !== c) p.className = c;
-  setText($('pName'), boss ? (boss.big ? 'Giant ' + boss.B.name.replace('The ', '') : boss.B.name) : 'Level ' + run.L); setText($('pSub'), boss ? boss.guard ? 'Shielded' : boss.stun > 0 ? 'Stunned' : '' : World.name);
-  const k = boss ? Math.max(0, boss.hp / boss.max) : run.ended ? 1 : Math.min(1, run.dist / (run.len - SPAWN)); $('fill').style.transform = `scaleX(${k})`; $('ghost').style.transform = `scaleX(${boss ? k : 1})`;
+  setText($('pName'), boss ? boss2 ? 'Two bosses' : boss.big ? 'Giant ' + boss.B.name.replace('The ', '') : boss.B.name : 'Level ' + run.L); setText($('pSub'), boss ? boss.guard ? 'Shielded' : boss.stun > 0 ? 'Stunned' : '' : World.name);
+  const k = boss2 ? (boss.hp + boss2.hp) / (boss.max + boss2.max) : boss ? Math.max(0, boss.hp / boss.max) : run.ended ? 1 : Math.min(1, run.dist / (run.len - SPAWN)); $('fill').style.transform = `scaleX(${k})`; $('ghost').style.transform = `scaleX(${boss ? k : 1})`;
   const g = gunName(); if (g !== gunWas) { gunWas = g; $('gun').classList.remove('new'); void $('gun').offsetWidth; $('gun').classList.add('new'); setText($('gName'), g); html($('gPips'), GUNS.slice(0, 10 + freshBy(run.L).length).map((_, i) => `<i class="${i <= run.gun ? 'on' : ''}"></i>`).join('')); }
-  html($('chips'), (run.heli > 0 ? `<span class="h">In the air ${Math.ceil(run.heli)}</span>` : '') + (run.ice > 0 ? `<span class="h">Freeze ${Math.ceil(run.ice)}</span>` : '') + (run.rain > 0 ? `<span>Grenades ${Math.ceil(run.rain)}</span>` : '') + (run.rage > 0 ? `<span>Rage ${Math.ceil(run.rage)}</span>` : '') + (run.shield > 0 ? `<span class="s">Shield ${Math.ceil(run.shield)}</span>` : ''));
+  html($('chips'), (run.road === 'curse' ? '<span class="c">Cursed ×2</span>' : '') + (run.heli > 0 ? `<span class="h">In the air ${Math.ceil(run.heli)}</span>` : '') + (run.ice > 0 ? `<span class="h">Freeze ${Math.ceil(run.ice)}</span>` : '') + (run.rain > 0 ? `<span>Grenades ${Math.ceil(run.rain)}</span>` : '') + (run.rage > 0 ? `<span>Rage ${Math.ceil(run.rage)}</span>` : '') + (run.shield > 0 ? `<span class="s">Shield ${Math.ceil(run.shield)}</span>` : ''));
   setText($('sN'), String(run.strikes)); const no = run.strikes < 1 || !!run.ended; if ($('bStrike').disabled !== no) $('bStrike').disabled = no;
   if (!$('hint').hidden && run.dist > (run.L > 1 ? 45 : 26)) $('hint').hidden = true;
 }
 
 /* ---------- screens ---------- */
-const SCREENS = ['home', 'shop', 'result', 'settings']; let back = 'home';
-function show(id) { SCREENS.forEach(s => $(s).hidden = s !== id); document.querySelectorAll('.coins').forEach(e => setText(e, fmt(save.coins))); document.querySelectorAll('.screen .bar .hearts').forEach(e => hearts(e)); if (id === 'home') home(); if (id === 'shop') shop(); }
+const SCREENS = ['home', 'shop', 'result', 'settings', 'choose', 'book', 'share']; let back = 'home';
+function show(id) { SCREENS.forEach(s => $(s).hidden = s !== id); document.querySelectorAll('.coins').forEach(e => setText(e, fmt(save.coins))); document.querySelectorAll('.screen .bar .hearts').forEach(e => hearts(e)); if (id === 'home') home(); if (id === 'shop') shop(); if (id === 'choose') chooser(); if (id === 'book') book(); }
 const canBuy = s => save.up[s.k] < s.max && save.coins >= cost(s, save.up[s.k]);
 // a line about the next level that brings something new, from four levels before it
 const freshAt = L => { const k = Object.keys(FRESH).find(k => k >= L && k - L < 5), f = FRESH[k]; return !f ? '' : +k === L ? `New zombie: ${f.name}. New gun: ${GUNS[f.gun].name}.` : `A new gun and a new zombie are waiting on level ${k}.`; };
 function home() {
   const L = save.lvl, w = envOf(L), a = Math.floor((L - 1) / WORLD) * WORLD + 1, n = SHOP.filter(canBuy).length, big = giant(L);
-  html($('world'), `<div class="row"><b>${World.ENV[w].name}</b><span>${big ? 'Giant boss' : 'Boss'}: ${BOSSES[bossOf(L)].name}</span></div><div class="steps">${[0, 1, 2].map(i => `<i class="${a + i < L ? 'done' : a + i === L ? 'now' : ''}${giant(a + i) ? ' giant' : ''}">${giant(a + i) ? icon(18) : ''}${a + i}</i>`).join('')}</div>${big ? `<p>Giant boss on this level. ${save.strikes ? `You have saved ${save.strikes} air ${save.strikes === 1 ? 'strike' : 'strikes'} for it.` : 'No air strikes saved.'}</p>` : ''}${freshAt(L) ? `<p>${freshAt(L)}</p>` : ''}`);
+  html($('world'), `<div class="row"><b>${save.day.on ? 'Daily run' : World.ENV[w].name}</b><span>${save.day.on ? fmt(save.day.score) + ' points' : ''}${save.day.on ? '' : big ? 'Giant boss: ' + BOSSES[bossOf(L)].name : 'Boss: ' + BOSSES[bossOf(L)].name}</span></div>${mineRow()}<div class="steps">${[0, 1, 2].map(i => `<i class="${a + i < L ? 'done' : a + i === L ? 'now' : ''}${giant(a + i) ? ' giant' : ''}">${giant(a + i) ? icon(18) : ''}${a + i}</i>`).join('')}</div>${big ? `<p>Giant boss on this level. ${save.strikes ? `You have saved ${save.strikes} air ${save.strikes === 1 ? 'strike' : 'strikes'} for it.` : 'No air strikes saved.'}</p>` : ''}${freshAt(L) ? `<p>${freshAt(L)}</p>` : ''}`);
   setText($('bPlay'), 'Play level ' + L); setText($('afford'), n ? String(n) : '');
+  const d = save.day, st = streakNow(); html($('bDaily'), d.on ? 'Normal run' : `Daily run <span class="${dailyOpen() ? 'num' : 'ok'}">${dailyOpen() ? d.live ? 'Live' : st || 'New' : 'Done'}</span>`);
+  html($('bGoals'), `Missions <small>${Object.keys(d && save.done).length}/${Object.keys(MISSIONS).length}</small>`); html($('bBook'), `Collection <small>${bookCount()}/${BOOK().length}</small>`);
 }
 const TABS = [['squad', 'Squad'], ['loot', 'Loot'], ['gear', 'Gear'], ['heavy', 'Heavy']]; let tab = 'squad';
 function shop(hit) {
   html($('tabs'), TABS.map(([k, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === tab}" class="${SHOP.some(s => s.cat === k && canBuy(s)) ? 'can' : ''}">${n}</button>`).join(''));
   const price = s => { const n = save.up[s.k], c = cost(s, n); return n >= s.max ? `<div class="owned">${s.max > 1 ? 'Maxed' : 'Owned'}</div>` : `<button class="buy" data-k="${s.k}" aria-label="Buy ${s.name} for ${c} coins" ${save.coins < c ? 'disabled' : ''}><i class="coin"></i>${fmt(c)}</button>`; };
-  html($('cards'), SHOP.filter(s => s.cat === tab).map(s => {
+  html($('cards'), SHOP.filter(s => s.cat === tab && !(save.day.on && s.k === 'life')).map(s => {
     const n = save.up[s.k], full = n >= s.max;
     if (tab === 'heavy') return `<div class="robot">${icon(s.icon)}<h3>${s.name}</h3><p>${s.text(n)}</p>${full ? '' : `<div class="meter"><i style="width:${Math.min(100, 100 * save.coins / cost(s, 0))}%"></i></div>`}${price(s)}</div>`;
     return `<div class="card" id="k-${s.k}">${icon(s.icon)}<div><h3>${s.name}${s.max > 1 && n ? `<span class="lv">Level ${n}</span>` : ''}</h3>${/(^|\D)0%/.test(s.text(n)) ? '' : `<p>${s.text(n)}</p>`}${!full && s.max > 1 ? `<p class="nx">Next: ${s.text(n + 1)}</p>` : ''}</div>${price(s)}</div>`;
@@ -58,34 +60,20 @@ $('cards').onclick = e => { const b = e.target.closest('[data-k]'); b && buy(b.d
 
 /* ---------- a level from start to finish ---------- */
 let busy = false;
-const prepare = L => Promise.all([World.load(envOf(L)), loadBoss(BOSSES[bossOf(L)].id), loadLate(L)]).then(([p]) => p);
+const prepare = L => Promise.all([World.load(envOf(L)), loadBoss(BOSSES[bossOf(L)].id), loadLate(L), save.odd === 'twins' && L === save.lvl ? loadBoss(BOSSES[twinOf(L)].id) : 0]).then(([p]) => p);
 async function play() {
-  if (busy) return; busy = true; Sound.wake(); const L = save.lvl, bs = [$('bPlay'), $('bNext')], t = setTimeout(() => bs.forEach(b => setText(b, 'Loading')), 150);
-  try { World.use(envOf(L), await prepare(L)); } catch (e) { clearTimeout(t); busy = false; bs.forEach(b => setText(b, 'Could not load, tap to retry')); return; }
+  if (busy) return; if (nextTodo()) return show('choose'); busy = true; Sound.wake(); const L = save.lvl, bs = [$('bPlay'), $('bNext')], t = setTimeout(() => bs.forEach(b => setText(b, 'Loading')), 150);
+  try { World.use(envOf(L), await prepare(L)); } catch (e) { clearTimeout(t); busy = false; show('home'); bs.forEach(b => setText(b, 'Could not load, tap to retry')); return; }
   clearTimeout(t); busy = false; wipe(); show(null); paused = false; mode = 'play'; gunWas = ''; reset(L, false); Sound.duck = 1; document.activeElement && document.activeElement.blur();
-  banner('Level ' + L, World.name, (L - 1) % WORLD ? '' : 'gold', 2.2); if (L < 3 || giant(L) && run.strikes) { $('hint').textContent = giant(L) ? 'Save your air strikes for the giant' : L === 2 ? 'Air strikes you do not use carry over. Save them for hard levels.' : matchMedia('(pointer:coarse)').matches ? 'Drag to move the squad' : 'Move with the mouse or arrow keys'; $('hint').hidden = false; }
+  const odd = ODD[run.odd]; banner(odd ? odd.name : 'Level ' + L, odd ? odd.text : run.road === 'curse' ? 'Cursed road, double coins' : World.name, odd ? 'perk' : (L - 1) % WORLD ? '' : 'gold', odd ? 3 : 2.2); if (L < 3 || giant(L) && run.strikes) { $('hint').textContent = giant(L) ? 'Save your air strikes for the giant' : L === 2 ? 'Air strikes you do not use carry over. Save them for hard levels.' : matchMedia('(pointer:coarse)').matches ? 'Drag to move the squad' : 'Move with the mouse or arrow keys'; $('hint').hidden = false; }
   prepare(L + 1).catch(() => { });
 }
-// A run that is over takes everything earned in it along. Only the best level stays, as a record to beat.
-function newRun() { for (const k in save.up) save.up[k] = 0; Object.assign(save, { lvl: 1, coins: 0, lives: LIVES, strikes: 1 }); store(); }
-function finish() {
-  const { win, L, kills } = run, got = Math.round(run.coins), box = $('resBox'), wide = win && L % WORLD === 0; mode = 'menu'; wipe(); Sound.landed(); let over = false, bonus = false;
-  if (win) { save.coins += got; save.lvl = L + 1; save.best = Math.max(save.best, save.lvl); save.strikes = Math.min(strikeCap(save.up.strike), save.strikes + 1); if (wide && save.lives < maxLives()) { save.lives++; bonus = true; } }
-  else { save.lives--; if (save.lives < 1) { over = true; newRun(); } }
-  store(); box.parentNode.dataset.win = win; box.className = 'panel ' + (win ? 'win' : 'lost');
-  const line = win ? wide ? `${World.name} is behind you. Next stop: ${World.ENV[envOf(L + 1)].name}.` : `${giant(L) ? 'The giant' : BOSSES[bossOf(L)].name} is down.${giant(L + 1) ? ' A giant boss is waiting on the next level.' : ''}${FRESH[L + 1] ? ' The next level brings a new gun and a new zombie.' : ''}` : over ? 'That was your last try. The next run starts from zero: level 1, no coins, no upgrades.' : `${got ? `You lose the ${fmt(got)} coins from this level. ` : ''}${save.lives === 1 ? 'Last try: lose it and you start over from level 1 without your coins and upgrades.' : save.lives + ' tries left.'}`;
-  box.innerHTML = `<h2>${win ? `Level ${L} cleared` : over ? 'Run over' : 'Overrun'}</h2><p class="say">${line}</p>` + (over ? '' : `<div class="hearts" role="img" aria-label="${save.lives} tries left">${heartRow(save.lives, maxLives(), !win)}</div>`) +
-    `<div class="tally">${over ? `<span>Level reached</span><b>${L}</b><span>Your best</span><b>Level ${save.best}</b>` : ''}<span>Zombies down</span><b>${fmt(kills)}</b><span>Biggest squad</span><b>${fmt(run.peak)}</b>${win ? `<span class="tot">Coins${run.up.x2 ? ' (doubled)' : ''}</span><b class="tot"><i class="coin"></i>+${fmt(got)}</b>` : ''}${bonus ? '<span>World bonus</span><b>+1 try</b>' : ''}<span>Air strikes ready</span><b>${save.strikes} of ${strikeCap(save.up.strike)}</b></div>${win && L < 10 || win && giant(L + 1) ? '<p class="say">Air strikes you do not use carry over. Save them for the giants on levels 10, 20, 30 and up.</p>' : ''}` +
-    `<button class="big" id="rGo">${win ? 'Next level' : over ? 'New run' : 'Try again'}</button>${over ? '' : `<button class="alt" id="rShop">Upgrades${SHOP.filter(canBuy).length ? ` <span id="afford" style="background:var(--cyan)">${SHOP.filter(canBuy).length}</span>` : ''}</button>`}`;
-  $('rGo').onclick = play; if (!over) $('rShop').onclick = () => { back = 'home'; show('shop'); };
-  show('result'); prepare(save.lvl).then(p => { if (mode === 'menu' && !busy) { World.use(envOf(save.lvl), p); reset(save.lvl, true); } }).catch(() => { }); demo = true;
-}
-function settings() { $('vMusic').value = save.music; $('vSfx').value = save.sfx; const p = mode === 'play'; setText($('setT'), p ? 'Paused' : 'Settings'); setText($('bResume'), p ? 'Keep going' : 'Done'); $('bQuit').hidden = !p; setText($('bQuit'), save.lives > 1 ? 'Give up level (uses a try)' : 'Give up (ends your run)'); $('bWipe').hidden = p; setText($('bWipe'), 'Start over from zero'); show('settings'); }
+function settings() { $('vMusic').value = save.music; $('vSfx').value = save.sfx; const p = mode === 'play'; setText($('setT'), p ? 'Paused' : 'Settings'); setText($('bResume'), p ? 'Keep going' : 'Done'); $('bQuit').hidden = !p; setText($('bQuit'), save.day.on ? 'Give up (ends the daily run)' : save.lives > 1 ? 'Give up level (uses a try)' : 'Give up (ends your run)'); $('bWipe').hidden = p; html($('mine'), p ? mineRow(true) : ''); setText($('bWipe'), 'Start over from zero'); show('settings'); }
 function pause() { if (mode !== 'play' || paused || run.ended) return; paused = true; Sound.landed(); Sound.duck = .4; settings(); }
 function resume() { if (mode === 'play') { paused = false; Sound.duck = 1; show(null); } else show('home'); }
 $('bPlay').onclick = $('bNext').onclick = play; $('bShop').onclick = () => show('shop'); $('bBack').onclick = () => show('home'); $('bPause').onclick = pause; $('bResume').onclick = resume; document.querySelector('.bSet').onclick = settings;
-$('bQuit').onclick = () => { paused = false; Sound.duck = 1; run.win = false; run.ended = 9; finish(); };
-$('bWipe').onclick = () => { if ($('bWipe').textContent !== 'Tap again to erase everything') return setText($('bWipe'), 'Tap again to erase everything'); save.best = 1; newRun(); prepare(1).then(p => { World.use(0, p); reset(1, true); show('home'); }); };
+$('bQuit').onclick = () => { paused = false; Sound.duck = 1; run.win = false; run.by = 'quit'; run.ended = 9; finish(); };
+$('bWipe').onclick = () => { if ($('bWipe').textContent !== 'Tap again to erase everything') return setText($('bWipe'), 'Tap again to erase everything'); save.best = 1; Object.assign(save, freshMeta()); startRun(); prepare(1).then(p => { World.use(0, p); reset(1, true); show('home'); }); };
 $('vMusic').oninput = e => { save.music = +e.target.value; Sound.wake(); Sound.vol(); store(); }; $('vSfx').oninput = e => { save.sfx = +e.target.value; Sound.wake(); Sound.vol(); store(); }; $('vSfx').onchange = () => Sound.play('shot', 3);
 $('bStrike').onclick = () => { airstrike(); $('bStrike').blur(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); Sound.hold(document.hidden); });
@@ -119,4 +107,4 @@ async function start(d) {
 let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => save);
 if (hot && hot.ready) hot.ready(d => start(d || kept)); else start(hot && hot.data || kept);
-window.AdGame = { step, draw, reset, pilot, save, buy, SHOP, cost, prepare, get run() { return run; }, get zs() { return zs; }, get boss() { return boss; }, steer: x => aim = x, setMode: m => mode = m, setDemo: d => demo = d, finish };
+window.AdGame = { step, draw, reset, pilot, save, buy, SHOP, cost, prepare, get run() { return run; }, get zs() { return zs; }, get boss() { return boss; }, startRun, choose, nextTodo, planNext, enterDaily, steer: x => aim = x, setMode: m => mode = m, setDemo: d => demo = d, finish };

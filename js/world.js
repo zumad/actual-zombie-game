@@ -78,7 +78,7 @@ const World = (() => {
   /* air */
   const AIR = { ash: [120, .10, '#d8d0c8', .5, -.5, 1.2, 0], dust: [110, .13, '#ffe0b8', .4, .1, 4.5, 0], snow: [240, .15, '#ffffff', .9, -2.6, 1.6, 0], rain: [230, .05, '#b0b8ff', .5, -26, 1, 0], motes: [110, .12, '#f4ffa0', .8, .25, .7, 1], spores: [130, .15, '#c8ff40', .75, .7, 1, 1], mist: [26, 9, '#a8c0e8', .07, .02, 1.2, 0], embers: [200, .13, '#ff8a30', 1, 2.2, 1.6, 1],
     petals: [170, .16, '#ffb8d0', .95, -1.1, 3, 0], leaves: [120, .17, '#c8702a', .95, -1.3, 3.4, 0], bulbs: [90, .15, '#ffd070', .8, .2, .8, 1], glints: [130, .13, '#7adfff', .9, .3, .5, 1], moondust: [80, .08, '#e0e4f0', .4, .1, .6, 0], fireflies: [150, .16, '#50ffd8', .95, .35, 1.6, 1], stars: [120, .12, '#ff8ae0', .9, .5, .5, 1] };
-  let air = [];
+  let air = [], foggy = false;
 
   const col = new T.Color();
   function newItem(z) {
@@ -101,6 +101,8 @@ const World = (() => {
     const A = AIR[e.air]; air = Array.from({ length: A[0] }, () => ({ x: rnd(-26, 26), y: rnd(0, 17), z: rnd(-62, 14), p: rnd(6.28), s: rnd(.6, 1.4) }));
     for (const k in packs) if (+k !== i && +k !== (i + 1) % ENV.length) { const d = packs[k]; delete packs[k]; d.then(o => { for (const n of ['bg', 'road', 'side', 'props']) o[n] && o[n] !== P[n] && o[n].dispose(); }, () => { }); }
   }
+  /* thick fog: hides the painted horizon and anything further than about 30 metres */
+  function mist(on) { const e = ENV[cur]; if (!e) return; foggy = on; const d = camBase.length(); scene.fog.near = on ? d : e.near; scene.fog.far = on ? d + 30 : e.far; bg.visible = !on; }
   function fit() { if (cur < 0) return; const e = ENV[cur], D = 420, a = innerWidth / innerHeight, need = 2 * D * Math.tan(cam.fov * Math.PI / 360) * a * 1.12, top = D * Math.tan(cam.fov * Math.PI / 360 - camPitch) * 1.25 + 4, H = Math.max(need / 3, top / (1 - e.hz)); bg.scale.set(H * 3, H, 1); bg.position.set(0, camBase.y + H * (.5 - e.hz), camBase.z - D); }
   addEventListener('resize', fit);
   function step(d, dt) { sc += d; uTime.value += dt; for (const p of items) p.z += d; }
@@ -116,6 +118,6 @@ const World = (() => {
     for (let i = 0; i < N; i++) { const a = air[i]; a.y += A[4] * .016 * a.s; a.x += Math.sin(t * .9 + a.p) * .012 * A[5]; const z = ((a.z + sc * .9 + 62) % 76 + 76) % 76 - 62; if (a.y < 0) a.y += 17; if (a.y > 17) a.y -= 17; if (a.x > 26) a.x -= 52;
       if (e.air === 'rain') S.push(FX.C.streak, a.x, a.y, z, .1, .035, 0, q.r, q.g, q.b, .4, 2, .05, -1.1, 0); else if (e.air === 'mist') S.push(FX.C.smoke, a.x, 1 + a.y * .1, z, A[1] * a.s, A[1] * .5 * a.s, 0, q.r, q.g, q.b, A[3]); else S.push(FX.C.glow, a.x, a.y, z, A[1] * a.s * 1.6, A[1] * a.s * 1.6, 0, q.r, q.g, q.b, A[3] * (A[6] ? .5 + .5 * Math.sin(t * 3 + a.p * 9) : 1)); }
   }
-  return { load, use, step, draw, fit, ENV, get cur() { return cur; }, get name() { return ENV[cur].name; } };
+  return { load, use, step, draw, fit, mist, ENV, get foggy() { return foggy; }, get cur() { return cur; }, get name() { return ENV[cur].name; } };
 })();
 const envOf = L => Math.floor((L - 1) / WORLD) % ENV.length;
