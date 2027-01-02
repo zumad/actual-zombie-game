@@ -21,11 +21,25 @@ const Sound = (() => {
   const hiss = (f, v, d, q = 1, at = ac.currentTime) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; s.connect(b); b.connect(env(v, d, at)); s.start(at, rnd(.3), d); };
   const tone = (a, b, v, d, ty = 'triangle', at = ac.currentTime) => { const o = ac.createOscillator(); o.type = ty; o.frequency.setValueAtTime(a, at); o.frequency.exponentialRampToValueAtTime(b, at + d); o.connect(env(v, d, at)); o.start(at); o.stop(at + d); };
   let quiet = false, heli = null;
+  /* shots of the special guns that came last, by their place in GUNS */
+  function late(x, r, gate) {
+    const G = GUN; switch (x) {
+      case 13: if (gate(.12)) { hiss(6400 + rnd(900), .07 * G, .2, 1.5); tone(2600 * r, 3100, .012 * G, .12, 'sine'); } break;
+      case 14: if (gate(.1)) { hiss(900 * r, .2 * G, .16, 3); tone(420 * r, 760, .05 * G, .14, 'triangle'); } break;
+      case 15: if (gate(.13)) { tone(700 * r, 2300, .05 * G, .22, 'sine'); hiss(2600, .1 * G, .14, 1); } break;
+      case 16: if (gate(.16)) { tone(95 * r, 38, .42 * G, .34, 'sine'); tone(190 * r, 60, .08 * G, .2, 'square'); } break;
+      case 17: if (gate(.11)) { tone(215 * r, 250 * r, .05 * G, .2, 'sawtooth'); tone(228 * r, 205 * r, .04 * G, .2, 'sawtooth'); } break;
+      case 18: if (gate(.1)) { const n = [523, 622, 784, 932, 1047][Math.random() * 5 | 0]; tone(n * 2, n, .05 * G, .12, 'square'); } break;
+      case 19: if (gate(.2)) hiss(420 * r, .3 * G, .45, .8); break;
+      case 20: if (gate(.2)) { tone(240 * r, 70, .26 * G, .25, 'triangle'); hiss(700, .14 * G, .2, 1); } break;
+      case 21: if (gate(.08)) { tone(900 * r, 1500, .045 * G, .09, 'sine'); hiss(3600, .05 * G, .06, 3); } break;
+    }
+  }
   function play(k, x) {
     if (!ac || !save.sfx || quiet || ac.state !== 'running') return; const t = ac.currentTime, r = rnd(.92, 1.08);
     const gate = g => { if (t - (last['_' + k] || -9) < g) return false; last['_' + k] = t; return true; };
     switch (k) {
-      case 'shot': { const [f, v, q, g] = [['pistol', .34, 1, .07], ['pistol', .26, 1.25, .065], ['shotgun', .4, 1.1, .11], ['rifle', .42, 1, .07], null, ['rifle', .32, 1.3, .05], ['shotgun', .34, .7, .14], ['plasma', .26, 1.5, .1], ['plasma', .3, 1.05, .08], ['plasma', .5, .6, .2]][x] || []; if (x === 4) { if (gate(.12)) hiss(520 + rnd(200), .16 * GUN, .2, .5); } else if (x === 10) { if (gate(.09)) { hiss(5200, .13 * GUN, .09, 5); tone(2300 * r, 1500, .028 * GUN, .13, 'sawtooth'); } } else if (x === 11) { if (gate(.16)) { tone(170 * r, 42, .24 * GUN, .34, 'sine'); hiss(300, .1 * GUN, .25, 1); } } else if (x === 12) { if (gate(.1)) { sample('plasma', .3 * GUN, .5 * r, .1); tone(1300 * r, 120, .05 * GUN, .2, 'sawtooth'); } } else sample(f, v * GUN, q * r, g); break; }
+      case 'shot': { const [f, v, q, g] = [['pistol', .34, 1, .07], ['pistol', .26, 1.25, .065], ['shotgun', .4, 1.1, .11], ['rifle', .42, 1, .07], null, ['rifle', .32, 1.3, .05], ['shotgun', .34, .7, .14], ['plasma', .26, 1.5, .1], ['plasma', .3, 1.05, .08], ['plasma', .5, .6, .2]][x] || []; if (x === 4) { if (gate(.12)) hiss(520 + rnd(200), .16 * GUN, .2, .5); } else if (x === 10) { if (gate(.09)) { hiss(5200, .13 * GUN, .09, 5); tone(2300 * r, 1500, .028 * GUN, .13, 'sawtooth'); } } else if (x === 11) { if (gate(.16)) { tone(170 * r, 42, .24 * GUN, .34, 'sine'); hiss(300, .1 * GUN, .25, 1); } } else if (x === 12) { if (gate(.1)) { sample('plasma', .3 * GUN, .5 * r, .1); tone(1300 * r, 120, .05 * GUN, .2, 'sawtooth'); } } else if (x > 12) late(x, r, gate); else sample(f, v * GUN, q * r, g); break; }
       case 'hit': sample('hit', .22, r, .06); break;
       case 'boom': sample('boom', x || .5, r, .1); break;
       case 'coin': sample('coin', .3, 1 + Math.min(.5, (x || 0) * .04), .045); break;

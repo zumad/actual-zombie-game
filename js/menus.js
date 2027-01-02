@@ -46,7 +46,7 @@ function finish() {
   const names = fo.map(b => b.B.name).join(' and '), cause = win ? '' : pick(CAUSES[by] || CAUSES.walker), close = !win && hp && hp <= 15, off = rec - L;
   if (!win) card = { L, peak: over ? peak : run.peak, kills: over ? all : kills, cause, lead, shot: last, daily };
   let head, say, extra = '';
-  if (win) { head = `Level ${L} cleared`; const bs = BOSSES[bossOf(L)].name; say = wide ? `${World.name} is behind you. Next stop: ${World.ENV[envOf(L + 1)].name}.` : `${giant(L) ? 'The giant' : run.odd === 'twins' ? 'Both bosses' : bs} ${run.odd === 'twins' ? 'are' : 'is'} down.${giant(L + 1) ? ' A giant boss is waiting on the next level.' : ''}${FRESH[L + 1] ? ' The next level brings a new gun and a new zombie.' : ''}`; }
+  if (win) { head = `Level ${L} cleared`; const bs = BOSSES[bossOf(L)].name; say = wide ? `${World.name} is behind you. Next stop: ${World.ENV[envOf(L + 1)].name}.` : `${giant(L) ? 'The giant' : run.odd === 'twins' ? 'Both bosses' : bs} ${run.odd === 'twins' ? 'are' : 'is'} down.${giant(L + 1) ? ' A giant boss is waiting on the next level.' : ''}${FRESH[L + 1] ? ' The next level brings a new gun and a new zombie.' : newGun(L + 1) > 0 ? ' The next level brings a new gun.' : ''}`; }
   else {
     head = close ? 'So close!' : day ? 'Daily run over' : over ? 'Run over' : 'Overrun';
     const record = day ? '' : off > 0 ? `${plural(off, 'level')} from your record` : over ? L > rec ? `New record: level ${L}` : 'You matched your record' : 'This is your record level';

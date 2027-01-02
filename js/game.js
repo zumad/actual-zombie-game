@@ -16,16 +16,27 @@ const GUNS = [ // sh: how many barrels actually fire (damage is shared out), mz:
   { name: 'Tesla', kind: 'chain', dmg: 7, rate: 2.7, chain: 5, col: '#a68bff', mz: 1.2, fl: .7, sh: 6 },
   { name: 'Plasma', kind: 'plasma', dmg: 5.6, rate: 5.5, spread: .015, pierce: 3, col: '#3dfff0', w: .42, len: 1.0, mz: 1.15, fl: .8 },
   { name: 'Railgun', kind: 'beam', dmg: 34, rate: 1.05, pierce: 99, col: '#ff5ab0', mz: 1.45, fl: 1.2, sh: 7 },
-  // the last three stay locked until the levels in FRESH
-  { name: 'Sawblades', kind: 'saw', dmg: 17, rate: 2.35, pierce: 6, col: '#ffd76a', mz: 1.2, fl: .4, sh: 8, sp: 30 },
-  { name: 'Gravity gun', kind: 'void', dmg: 72, rate: .8, col: '#b06bff', mz: 1.3, fl: 1, sh: 4, sp: 34 },
-  { name: 'Sky laser', kind: 'sky', dmg: 40, rate: 1.8, splash: 1.8, col: '#ff6a4a', mz: 1.1, fl: .4, sh: 5 }];
-// Levels that bring in a new gun and a new kind of zombie. Both stay for the rest of the run.
+  // special guns: locked until level `from`. t is how strong a gun counts, for the ten above that is their place in this list
+  { name: 'Sawblades', kind: 'saw', dmg: 17, rate: 2.35, pierce: 6, col: '#ffd76a', mz: 1.2, fl: .4, sh: 8, sp: 30, from: 15, t: 10 },
+  { name: 'Gravity gun', kind: 'void', dmg: 72, rate: .8, col: '#b06bff', mz: 1.3, fl: 1, sh: 4, sp: 34, from: 25, t: 11 },
+  { name: 'Sky laser', kind: 'sky', dmg: 40, rate: 1.8, splash: 1.8, col: '#ff6a4a', mz: 1.1, fl: .4, sh: 5, from: 35, t: 12 },
+  { name: 'Frost cannon', kind: 'flame', ice: 1, dmg: 5.2, rate: 10, range: 23, col: '#8fe8ff', mz: 1.3, fl: 0, from: 16, t: 10.2 },
+  { name: 'Boomerangs', kind: 'rang', dmg: 14, rate: 1.9, pierce: 99, col: '#ffb13d', mz: 1.1, fl: .3, sh: 8, sp: 37, from: 17, t: 10.4 },
+  { name: 'Fireworks', kind: 'party', dmg: 17, rate: 1.7, splash: 2, col: '#ff6ad5', mz: 1.3, fl: 1, sh: 5, sp: 30, from: 18, t: 10.6 },
+  { name: 'Bass cannon', kind: 'bass', dmg: 34, rate: 1.1, pierce: 99, col: '#ff3fd0', mz: 1.3, fl: .8, sh: 2, sp: 27, from: 19, t: 10.8 },
+  { name: 'Bee gun', kind: 'bee', dmg: 14, rate: 3, pierce: 4, col: '#ffd21f', mz: 1.1, fl: .2, sh: 10, sp: 23, from: 21, t: 11 },
+  { name: 'Disco laser', kind: 'disco', dmg: 13, rate: 3.4, pierce: 99, col: '#ffffff', mz: 1.2, fl: .5, sh: 6, from: 22, t: 11.3 },
+  { name: 'Tornado gun', kind: 'twist', dmg: 64, rate: .8, col: '#bfe6ff', mz: 1.2, fl: .4, sh: 2, sp: 11, from: 23, t: 11.5 },
+  { name: 'Mini nuke', kind: 'nuke', dmg: 130, rate: .5, splash: 4.6, col: '#ffe08a', mz: 1.3, fl: 1.4, sh: 1, sp: 26, from: 24, t: 11.7 },
+  { name: 'Cure gun', kind: 'cure', dmg: 12, rate: 5.2, spread: .02, pierce: 3, col: '#5dff9a', w: .34, len: 1.1, mz: 1.15, fl: .7, from: 26, t: 12.2 }];
+const SPECIAL = 10, tier = g => GUNS[g].t || g, unlocked = (g, L) => g < SPECIAL ? g <= 3 + L : GUNS[g].from <= L, newGun = L => GUNS.findIndex(g => g.from === L); // newGun: -1 if the level has none
+const lateGuns = L => GUNS.map((_, i) => i).filter(i => i >= SPECIAL && unlocked(i, L));
+// Levels that bring in a new kind of zombie next to a new gun. Both stay for the rest of the run.
 const FRESH = {
   15: { gun: 10, zom: 'bloater', name: 'Bloater', tip: 'Pop him far away' },
   25: { gun: 11, zom: 'spitter', name: 'Spitter', tip: 'Dodge the acid' },
   35: { gun: 12, zom: 'screamer', name: 'Screamer', tip: 'She speeds up the horde' } };
-const freshBy = L => Object.keys(FRESH).filter(k => k <= L).map(k => FRESH[k]), topGun = L => Math.min(9, 3 + L) + freshBy(L).length;
+const freshBy = L => Object.keys(FRESH).filter(k => k <= L).map(k => FRESH[k]);
 const TYPES = { // hp multiplier, speed, size, dudes it costs you, coin drops
   walker: { hp: 1, sp: 1.8, s: 1, bite: 1, drop: .34 }, runner: { hp: .65, sp: 5, s: .98, bite: 1, drop: .45 },
   riot: { hp: 5, sp: 1.5, s: 1.08, bite: 2, drop: 2 }, brute: { hp: 13, sp: 1.25, s: 1.5, bite: 4, drop: 5 },
@@ -33,9 +44,15 @@ const TYPES = { // hp multiplier, speed, size, dudes it costs you, coin drops
 const hardness = L => 1.5 * Math.pow(1.36, Math.min(L, 10) - 1) * Math.pow(1.76, clamp(L - 10, 0, 10)) * Math.pow(1.17, Math.max(0, L - 20));
 // Levels 11 to 20: zombies and bosses have 12% less health and the squad loses 12% fewer dudes to them.
 const ease = L => L > 10 && L <= 20 ? .88 : 1;
-// From level 28 zombies also outgrow the robot, drones and grenades (those follow hardness), and a bite costs a big squad more dudes.
-const late = L => Math.pow(1.08, Math.max(0, L - 27)), crowd = L => run.n * .004 * clamp((L - 27) / 8, 0, 1);
+// From level 28 zombies also outgrow the robot, drones and grenades (those follow hardness). From level 11 to 25 a bite starts to cost a big squad more dudes.
+const late = L => Math.pow(1.08, Math.max(0, L - 27)), crowd = L => run.n * TOUGH.crowd * clamp((L - 10) / 15, 0, 1);
 const zombieHp = (L, p) => { const q = p * Math.min(1, levelSec(L) / 75); return hardness(L) * ease(L) * late(L) * (1 + 3 * q + 9 * q * q); };
+// What zombies get back for your perks, and for a squad that is far stronger than the level needs.
+// perk, late: health per perk for the first ten and for each one after. speed: faster per perk, up to fast.
+// need: firepower a squad should have, in end-of-level zombies a second. What it has on top of that, zombies answer with health, to the power `chase` (comes in from level 9 to 14).
+// crowd: extra dudes a bite costs for every dude in the squad.
+const TOUGH = { perk: 1.12, late: 1.24, speed: .014, fast: .6, chase: .64, need: 1.5, crowd: .009 };
+const chase = L => Math.pow(Math.max(1, dps() / (zombieHp(L, 1) * run.m.hp * TOUGH.need)), TOUGH.chase * clamp((L - 8) / 6, 0, 1)), toughHp = (L, p) => zombieHp(L, p) * run.m.hp * chase(L);
 const swarmSize = (L, p) => Math.round(Math.min(240, 84 + L * 6 + p * (26 + L * 2)));
 const hordeSize = (L, p) => Math.min(66, Math.round(7 + L * 1.4 + p * (13 + L * 1.7)));
 const BOSSES = [
@@ -104,7 +121,7 @@ const maxLives = () => save.day.on ? 1 : LIVES + save.up.life;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
 
 /* ---------- run state ---------- */
-let run, men = [], zs = [], bul = [], things = [], coins = [], haz = [], thrown = [], dead = [], beams = [], wells = [], boss = null, boss2 = null; // boss2: only on levels with two bosses
+let run, men = [], zs = [], bul = [], things = [], coins = [], haz = [], thrown = [], dead = [], beams = [], wells = [], twists = [], boss = null, boss2 = null; // boss2: only on levels with two bosses
 const foes = () => boss2 ? [boss, boss2] : boss ? [boss] : [], bossAt = x => boss2 && Math.abs(boss2.x - x) < Math.abs(boss.x - x) ? boss2 : boss;
 let mode = 'load', demo = true, paused = false, shake = 0, hurt = 0, time = 0, aim = 0, slow = 0;
 const keys = { l: 0, r: 0 }, buckets = [...Array(92)].map(() => []);
@@ -158,7 +175,7 @@ function reset(L, isDemo) {
   run = { L, n: 0, m, lead, odd, road, seed, gun: g0, mk: Math.max(0, Math.ceil((up.gun - g0) / 1.2)), lost: 0, pistol: 1, by: '', called: 0, toBack: 0, tHead: 2, tStorm: 1.5, tPocket: 2, tBoom: 0, spin: 0, up, dmg: 1, rate: 1, x: 0, dist: 0, fire: 0, who: 0, coins: 0, combo: 0, comboT: 0, kills: 0, ended: 0, win: false, rage: 0, shield: 0, strikes: isDemo ? 0 : save.strikes, rain: 0, ice: 0, tRain: 0, heli: 0, lift: 0, tNade: 3, tMedic: 5, tDrone: 0, peak: 0, bossT: 0, robot: up.robot ? { x: 3, z: 1.4, y: isDemo ? 0 : 26, t: 0, side: 1, land: isDemo, fire: 0, sal: 4, aim: 0, rec: 0 } : null, tank: up.tank ? { x: -3, z: 1.6, y: isDemo ? 0 : 30, t: 0, side: -1, land: isDemo, fire: 1, aim: 0, rec: 0 } : null, ...roll(seed, () => level(L, m, odd)) };
   aim = 0; hurt = shake = slow = 0; recruit(START_MEN + up.men * 2 + m.men, true); if (m.shield) run.shield = Math.round(m.shield * (7 + L * .8)); if (!demo) see('w-' + run.gun); if (m.heli) { run.heli = m.heli; snd('heli'); }
 }
-function clearRun() { for (const t of things) t.free && t.free(); things = []; men = []; zs = []; bul = []; coins = []; haz = []; thrown = []; dead = []; beams = []; wells = []; boss = boss2 = null; FX.clear(); }
+function clearRun() { for (const t of things) t.free && t.free(); things = []; men = []; zs = []; bul = []; coins = []; haz = []; thrown = []; dead = []; beams = []; wells = []; twists = []; boss = boss2 = null; FX.clear(); }
 
 /* ---------- squad ---------- */
 const aloft = () => run.lift > .9;
@@ -181,7 +198,7 @@ function lose(n, x, z, sure, by) {
 
 /* ---------- zombies ---------- */
 function horde(z, k, p, cx, hw, heavy) {
-  const L = run.L, n = Math.round(hordeSize(L, p) * k * run.m.horde), hp = zombieHp(L, p) * run.m.hp;
+  const L = run.L, n = Math.round(hordeSize(L, p) * k * run.m.horde), hp = toughHp(L, p);
   for (let i = 0; i < n && zs.length < 420; i++) { const r = rnd(), t = r < Math.min(.26, .03 + L * .018) ? 'runner' : L > 3 && r > 1 - Math.min(.16, L * .009) ? 'riot' : 'walker'; zAdd(t, clamp(cx + rnd(-hw, hw), -4.6, 4.6), z - 1 - rnd(3 + n * .15), hp); }
   const br = L < 2 && p < .7 ? 0 : heavy ? 1 + Math.floor(p * (1 + L * .16) + rnd(.6)) : rnd() < p * .4 ? 1 : 0; for (let i = 0; i < Math.min(br, 5); i++) zAdd('brute', clamp(cx + rnd(-hw, hw) * .7, -4, 4), z - 3 - rnd(5), hp);
   specials(z, cx, hw, hp);
@@ -196,10 +213,10 @@ function specials(z, cx, hw, hp) {
 }
 /* the real thing: a solid wall of zombies as wide as the road */
 function swarm(z, p, last) {
-  const L = run.L, n = Math.round(swarmSize(L, p) * run.m.horde), hp = zombieHp(L, p) * run.m.hp * SWARM; let i = 0;
+  const L = run.L, n = Math.round(swarmSize(L, p) * run.m.horde), hp = toughHp(L, p) * SWARM; let i = 0;
   for (let row = 0; i < n && zs.length < 420; row++) for (let c = 0; c < 10 && i < n; c++, i++) {
     const r = rnd(), t = row < 2 && r < .5 ? 'runner' : L > 3 && r > .985 - Math.min(.05, L * .003) ? 'riot' : 'walker';
-    zAdd(t, clamp(-4.5 + c + rnd(-.4, .4) + (row % 2 ? .25 : -.25), -4.7, 4.7), z - 1 - row * .84 - rnd(.5), hp); const q = zs[zs.length - 1]; q.sp = (rnd(2.1, 2.6) + (t === 'runner' ? .8 : 0)) * (run.odd === 'tiny' ? 1.5 : 1); q.pack = 1;
+    zAdd(t, clamp(-4.5 + c + rnd(-.4, .4) + (row % 2 ? .25 : -.25), -4.7, 4.7), z - 1 - row * .84 - rnd(.5), hp); const q = zs[zs.length - 1]; q.sp = (rnd(2.1, 2.6) + (t === 'runner' ? .8 : 0)) * (run.odd === 'tiny' ? 1.5 : 1) * run.m.pace; q.pack = 1;
   }
   const br = Math.min(5, (L > 1 ? 1 : 0) + Math.floor(p * (1 + L * .12))); for (let k = 0; k < br; k++) { zAdd('brute', rnd(-3.6, 3.6), z - 3 - rnd(n * .07), hp * 1.6); zs[zs.length - 1].sp = 2.2; }
   specials(z - 2, 0, 4, hp * 2);
@@ -208,19 +225,21 @@ function swarm(z, p, last) {
 const SWARM = .3;
 /* a golden one: rare, tough, worth a pile of coins and a place in the collection */
 function goldenZombie(z) {
-  const L = run.L, late1 = freshBy(L).map(f => f.zom), t = pick(['walker', 'runner', ...(L > 3 ? ['riot', 'brute'] : []), ...late1]); zAdd(t, rnd(-3.6, 3.6), z, zombieHp(L, .5) * run.m.hp * (t === 'brute' ? 1.5 : 5)); const q = zs[zs.length - 1]; if (q) { q.gold = 1; q.s *= 1.15; }
+  const L = run.L, late1 = freshBy(L).map(f => f.zom), t = pick(['walker', 'runner', ...(L > 3 ? ['riot', 'brute'] : []), ...late1]); zAdd(t, rnd(-3.6, 3.6), z, toughHp(L, .5) * (t === 'brute' ? 1.5 : 5)); const q = zs[zs.length - 1]; if (q) { q.gold = 1; q.s *= 1.15; }
 }
-function zAdd(t, x, z, hp, rise) { const y = TYPES[t], w = run.odd === 'tiny'; if (w) hp *= .5; zs.push({ t, m: t === 'walker' ? 'walker' + (1 + (rnd(4) | 0)) : t, x, z, hp: hp * y.hp, max: hp * y.hp, sp: y.sp * rnd(.8, 1.25) * (w ? 1.9 : 1), s: y.s * rnd(.95, 1.09) * (w ? .6 : 1), ph: rnd(1), fl: 0, k: 0, kick: 0, kx: 0, ry: 0, rise: rise ? 1 : 0, w: rnd(-1, 1) }); }
+function zAdd(t, x, z, hp, rise) { const y = TYPES[t], w = run.odd === 'tiny'; if (w) hp *= .5; zs.push({ t, m: t === 'walker' ? 'walker' + (1 + (rnd(4) | 0)) : t, x, z, hp: hp * y.hp, max: hp * y.hp, sp: y.sp * rnd(.8, 1.25) * (w ? 1.9 : 1) * run.m.pace, s: y.s * rnd(.95, 1.09) * (w ? .6 : 1), ph: rnd(1), fl: 0, k: 0, kick: 0, kx: 0, ry: 0, rise: rise ? 1 : 0, w: rnd(-1, 1) }); }
 /* a body on its way down: plays a falling clip from the pose it died in, sliding a little */
 function corpse(id, c, x, z, ry, s, o) { dead.push({ id, c, x, z, ry: ry || 0, s, y: 0, at: 0, l: 2.3, vx: 0, vz: 0, spin: 0, from: 'walk', ph: 0, slow: 1, ...o }); }
 function kill(z, f = 1, x0 = z.x) {
   z.dead = 1; run.kills++; run.combo++; run.comboT = 1.6; const T0 = TYPES[z.t], M = run.m; if (!demo) see(z.t);
-  if (z.gold) goldenDown(z); if (M.back && (run.toBack += M.back) >= 45 && !run.ended) { run.toBack -= 45; recruit(1); if (!run.popBack || time > run.popBack) { run.popBack = time + .5; pop('+1', run.x, 2.4, 0, 'good'); } }
+  if (z.cure > time && !run.ended) run.toBack += CURE;
+  if (z.gold) goldenDown(z); if ((M.back || z.cure > time) && (run.toBack += M.back) >= 45 && !run.ended) { run.toBack -= 45; recruit(1); if (!run.popBack || time > run.popBack) { run.popBack = time + .5; pop('+1', run.x, 2.4, 0, 'good'); } }
   if (dead.length < 70) corpse(z.m, f > 1 ? 'dieC' : rnd() < .62 ? 'dieA' : 'dieB', z.x, z.z, z.ry, z.s, { vx: (z.x - x0) * 4 * f + rnd(-1, 1), vz: f > 1 ? -rnd(.5, 3) * f : -rnd(0, 1.2), from: z.k > .5 ? 'grab' : 'walk', ph: z.ph, l: f > 1 ? 2.7 : 2.3, spin: rnd(-1, 1) * (f > 1 ? 4 : 1.5) });
   FX.blood(z.x, 1.1 * z.s, z.z, z.t === 'brute' ? 10 : z.z > -36 ? 4 : 2, z.s); if (rnd() < .6) FX.decal(FX.C.blood, z.x + rnd(-.3, .3), z.z, rnd(.8, 1.5) * z.s, .13, .005, .005, .8); if (z.t === 'bloater') burst(z);
   if ((M.explode || M.shatter) && !run.calm) deathPerks(z);
   let d = T0.drop * (z.pack ? .3 : 1); while (d > 0) { if (rnd() < d) addCoin(z.x, .8, z.z, coinValue(run.L)); d--; } snd('hit');
 }
+const CURE = 2; // recruits count to 45, so the cure gun turns about one in 22 zombies into a dude
 function goldenDown(z) {
   for (let i = 0; i < 18; i++) addCoin(z.x + rnd(-.6, .6), 1, z.z, coinValue(run.L) * 2); FX.sparks(z.x, 1.4, z.z, 20, 1, .85, .3, 8); FX.p({ c: FX.C.ring, m: 1, x: z.x, y: .1, z: z.z, s: 1, s2: 9, l: .5, r: 1, g: .8, b: .2 }); pop('Golden ' + KINDS[z.t], z.x, 2.6, Math.min(-2, z.z), 'gold'); snd('coin', 8); snd('good'); if (!demo) { see('g-' + z.t); gain('gold'); }
 }
@@ -268,15 +287,17 @@ function explode(x, z, r, d, s = 1, own = true, sure = false) { // sure: kills a
 
 /* ---------- road objects ---------- */
 // The lowest mark at which gun g beats the one you hold, so that a crate can always swap your gun without making you weaker.
-const nextMark = g => Math.max(0, Math.ceil((run.gun + run.mk * 1.2 + .6 - g) / 1.2 - 1e-6), g > run.gun ? run.mk - 1 : 0) + run.m.mark;
-// Guns to offer, best first: up to three steps up or down, never a pistol or the one you hold.
-const gunOffers = (L, not = -1) => { if (run.m.solo) return [0]; const cap = topGun(L), o = []; for (let g = run.gun + 3; g >= run.gun - 3; g--) if (g > 0 && g !== run.gun && g !== not && (g < run.gun || g <= cap)) o.push(g); return o; };
+const nextMark = g => Math.max(0, Math.ceil((tier(run.gun) + run.mk * 1.2 + .6 - tier(g)) / 1.2 - 1e-6), tier(g) > tier(run.gun) ? run.mk - 1 : 0) + run.m.mark;
+// Guns to offer: up to three steps up or down, never a pistol or the one you hold.
+const gunOffers = (L, not = -1) => { if (run.m.solo) return [0]; const T0 = tier(run.gun); return GUNS.map((_, g) => g).filter(g => g && g !== run.gun && g !== not && Math.abs(tier(g) - T0) <= 3 && (tier(g) < T0 && g < SPECIAL || unlocked(g, L))); };
 function gunChoice(z, L) {
   if (run.m.solo) { addCrate(pick([-1, 1]) * rnd(1.4, 3), 'gun', [0, run.mk + 1 + (rnd() < .3 ? 1 : 0)], z); return; }
-  if (FRESH[L] && !run.fresh) { const g = FRESH[L].gun; run.fresh = 1; addCrate(pick([-1.5, 1.5]), 'gun', [g, nextMark(g)], z).fresh = 1; return; } // the first gun crate of the level shows off the new gun
-  const all = gunOffers(L), up = all.filter(g => g > run.gun), a = pick(up.length ? up : all), b = pick(up.length > 1 && rnd() < .6 ? up.filter(g => g !== a) : all.filter(g => g !== a)), crate = (x, g) => addCrate(x, 'gun', [g, nextMark(g)], z);
+  if (L >= GUNS[SPECIAL].from && !run.fresh) { // the first stop of a late level holds special guns: the new one on its own, or a choice of two
+    run.fresh = 1; const n = newGun(L); if (n > 0) { addCrate(pick([-1.5, 1.5]), 'gun', [n, nextMark(n)], z).fresh = 1; return; }
+    const [g, h] = shuffle(lateGuns(L).filter(g => g !== run.gun)), l = addCrate(h ? -2.7 : pick([-1.5, 1.5]), 'gun', [g, nextMark(g)], z); if (h) { const r = addCrate(2.7, 'gun', [h, nextMark(h)], z); l.pair = r; r.pair = l; } return; }
+  const all = gunOffers(L), up = all.filter(g => run.gun >= SPECIAL ? g >= SPECIAL : g > run.gun), a = pick(up.length ? up : all), b = pick(up.length > 1 && rnd() < .6 ? up.filter(g => g !== a) : all.filter(g => g !== a)), crate = (x, g) => addCrate(x, 'gun', [g, nextMark(g)], z);
   if (rnd() < .45) { // just one crate, now and then with something else on the other side
-    const x = pick([-1, 1]) * rnd(1.6, 3), r = rnd(); crate(x, rnd() < .75 ? Math.max(a, b) : Math.min(a, b));
+    const x = pick([-1, 1]) * rnd(1.6, 3), r = rnd(); crate(x, (rnd() < .75) === (tier(a) > tier(b)) ? a : b);
     if (r < .3) addCrate(x > 0 ? -2.9 : 2.9, 'men', Math.round(4 + L * .5), z); else if (r < .5) addBarrel(x > 0 ? -2.6 : 2.6, z - 1.5); return;
   }
   const flip = rnd() < .5, l = crate(-2.7, flip ? b : a), r = crate(2.7, flip ? a : b); l.pair = r; r.pair = l;
@@ -420,7 +441,7 @@ function bossMove(b, dt, dx) {
   b.mix = Math.max(0, (b.mix || 0) - dt / (b.fade || .2)); b.ry = (b.ry || 0) + (clamp((run.x - b.x) * .06, -.4, .4) - (b.ry || 0)) * Math.min(1, dt * 6);
 }
 function swing(b, dur, go) { b.atk = .001; b.dur = dur; b.fired = 0; b.go = go; }
-function adds(n, runners, kind) { const hp = zombieHp(run.L, .7) * run.m.hp; for (let i = 0; i < n && zs.length < 260; i++) zAdd(kind || (rnd() < runners ? 'runner' : 'walker'), rnd(-4.5, 4.5), rnd() < .5 && boss ? boss.z - rnd(1, 9) : rnd(-32, -20), hp, true); }
+function adds(n, runners, kind) { const hp = toughHp(run.L, .7); for (let i = 0; i < n && zs.length < 260; i++) zAdd(kind || (rnd() < runners ? 'runner' : 'walker'), rnd(-4.5, 4.5), rnd() < .5 && boss ? boss.z - rnd(1, 9) : rnd(-32, -20), hp, true); }
 function hitBoss(d, x = 0, b = boss) {
   if (!b || b.hp <= 0) return; if (b.guard) { d *= .1; if (rnd() < .3) { FX.sparks(x, rnd(1, 3.4), b.z + 1.6, 2, .5, .8, 1, 5); snd('clank'); } } else { b.fl = .05; if (rnd() < .35) FX.blood(clamp(x, b.x - 1, b.x + 1), rnd(.6, 1.6) * b.s, b.z + .8, 1, b.big ? 2.4 : 1.4); }
   if (b.stun > 0) d *= 1.6; b.hp -= d; if (b.hp <= 0) bossDie(b);
@@ -446,12 +467,13 @@ function pilot() {
   for (const t of things) if (t.t === 'crate' && !t.dead && t.z > -5 && Math.abs(t.x - run.x) < 1.6 + Rq * .6) want = t.pair && !t.pair.dead ? 0 : t.x > 0 ? -2 : 2;
   if (want === null) { const p = things.find(t => t.t === 'pickup' && t.z > -25) || coins.find(c => c.z > -14 && c.z < 0); if (p) want = p.x; } return want === null ? boss ? boss.x : 0 : want;
 }
-const score = c => c.v[0] + c.v[1] * 1.2;
+const score = c => tier(c.v[0]) + c.v[1] * 1.2;
 
 /* ---------- shooting ---------- */
 /* the gravity gun leaves wells on the road that drag zombies together and grind them down */
 /* a sawblade jumps from the zombie it just cut to the next one ahead */
 function ricochet(b, z) { let n = null, nd = 40; for (const q of zs) { if (q.dead || q === z || q.z > z.z + .5 || q.z < z.z - 6 || b.seen.includes(q)) continue; const d = (q.x - z.x) ** 2 + (q.z - z.z) ** 2; if (d < nd) { nd = d; n = q; } } if (n) b.vx = clamp((n.x - b.x) / Math.max(.6, b.z - n.z) * b.sp, -26, 26); FX.sparks(b.x, 1.1, b.z, 1, 1, .85, .5, 5); }
+const WIDE = { saw: .34, rang: .42, bee: .3 }; // how far past its middle a projectile reaches sideways
 function openWell(x, z, d) { const w = wells.find(q => (q.x - x) ** 2 + (q.z - z) ** 2 < 7) || (wells.length < 6 ? (wells.push({ x, z, d: 0, l: 0, tick: 0, ph: rnd(6) }), wells[wells.length - 1]) : wells[wells.length - 1]); w.d += d; w.l = .9; }
 function wellStep(w, dt, sc) {
   w.l -= dt; w.z += sc; w.ph += dt * 7; w.tick -= dt; const hit = w.tick < 0, k = hit ? w.d * .22 : 0; if (hit) { w.tick = .1; w.d -= k; } if (w.l <= 0 || w.z > -1) w.dead = 1;
@@ -459,11 +481,58 @@ function wellStep(w, dt, sc) {
   if (hit) for (const b of foes()) if (Math.hypot(b.x - w.x, b.z - w.z) < 3.4) hitBoss(k, w.x, b);
   if (rnd() < .7) { const a = rnd(6.28), r = rnd(1.4, 2.6); FX.p({ c: FX.C.glow, x: w.x + Math.cos(a) * r, y: rnd(.3, 2), z: w.z + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vz: -Math.sin(a) * r * 3, s: rnd(.15, .4), s2: .05, l: .3, r: .7, g: .35, b: 1 }); }
 }
+/* the special guns that need more than a straight bullet */
+const HUES = [[1, .2, .5], [1, .75, .15], [.3, 1, .45], [.2, .8, 1], [.7, .35, 1]]; let waveId = 0;
+/* extra fields a projectile starts with */
+function launch(g, x, i) {
+  if (g.kind === 'rang') return { vx: rnd(-5, 5), x0: x }; if (g.kind === 'party') return { hue: pick(HUES) }; if (g.kind === 'bass') return { id: ++waveId, vx: 0, w: 1.3, x: clamp(x, run.x - .8, run.x + .8) };
+  if (g.kind === 'bee') { const t = things.find(t => !t.dead && !t.fade && (t.t === 'crate' || t.t === 'barrel') && t.z < 0 && t.z > -26 && Math.abs(t.x - x) < t.hw); return { life: 2.4, ph: rnd(6), vx: rnd(-9, 9), aim: t && rnd() < .7 ? t : null }; }
+}
+/* a ray that sweeps over the road and goes through everything up to the first crate or gate */
+function discoRay(g, d, gr, x, y, z) {
+  const i = run.ray = ((run.ray || 0) + 1) % HUES.length, k = Math.sin(time * 2.6 + i * 1.257) * .24; let end = -38, stop = null; const at = q => x + k * (z - q);
+  for (const t of things) if (!t.dead && !t.fade && t.t !== 'pickup' && t.z < z && t.z > end && Math.abs(at(t.z) - t.x) < t.hw) { end = t.z; stop = t; }
+  for (const b of foes()) if (b.z > end && b.z < z && Math.abs(at(b.z) - b.x) < Math.max(1.5, b.s * .6)) { end = b.z; stop = null; hitBoss(d * 1.5, at(b.z), b); }
+  for (const q of zs) if (!q.dead && q.z < z && q.z > end && Math.abs(at(q.z) - q.x) < .42 * q.s + .2) gunHit(q, d, 1.2, at(q.z));
+  if (stop) hitThing(stop, d * 1.6, at(end), end, gr * 1.6); FX.p({ c: FX.C.star, x: at(end), y: 1.1, z: end, s: 1.1, s2: .3, l: .12, r: HUES[i][0], g: HUES[i][1], b: HUES[i][2] }); beams.push({ k: 'ray', x, y, z, x2: at(end), y2: 1.1, z2: end, l: .3, L: .3, c: HUES[i] });
+}
+/* a tornado walks up the road, keeps the zombies it catches and stays with a boss */
+function addTwist(x, z, d, gr) { if (twists.length < 4) twists.push({ x, z, d, gr, l: 3, tick: 0, ph: rnd(6), sw: rnd(6), x0: x }); else twists[twists.length - 1].d += d; }
+function twistStep(w, dt, sc) {
+  w.l -= dt; w.ph += dt * 9; w.sw += dt * 2.2; const o = foes().find(b => Math.hypot(b.x - w.x, b.z - w.z) < 2.6); if (o) w.x += clamp(o.x - w.x, -1, 1) * dt * 4; else { w.z += sc - (11 + SPEED) * dt; w.x += Math.cos(w.sw) * 2.6 * dt; }
+  if (w.l <= 0 || w.z < -40) w.dead = 1; const hit = (w.tick -= dt) < 0, k = w.d * .065; if (hit) w.tick = .1;
+  for (const z of zs) { if (z.dead || z.rise > 0) continue; const dx = w.x - z.x, dz = w.z - z.z, D = dx * dx + dz * dz; if (D > 5) continue; const heavy = TYPES[z.t].hp > 4 ? .35 : 1; z.z -= 11 * heavy * dt; z.x += (dx * 3 + Math.cos(w.ph + z.ph * 6) * 5) * heavy * dt; z.ry += dt * 9 * heavy; if (hit) hitZ(z, k, 1.6, w.x); }
+  if (hit) { if (o) hitBoss(k * 1.3, w.x, o); for (const t of things) if (!t.dead && !t.fade && t.t !== 'pickup' && Math.abs(t.z - w.z) < 2 && Math.abs(t.x - w.x) < t.hw + .6) { hitThing(t, w.d * .5, w.x, t.z, w.gr * .5); if (t.t === 'crate' && !t.dead) { w.z = t.z + .6; w.l += .05; } } }
+  if (rnd() < .5) FX.smoke(w.x + rnd(-1, 1), .2, w.z, .5, .6, .5, .3);
+}
+/* a bee picks the nearest zombie it has not stung yet and turns towards it */
+function beeStep(b, dt) {
+  b.life -= dt; b.ph += dt * 30; if (b.life < 0) { b.dead = 1; return; } let q = b.aim; if (q && (q.dead || q.fade || b.seen && b.seen.includes(q))) q = b.aim = null;
+  if (!q) { let bd = 1e9; for (let i = 0; i < 9 && zs.length; i++) { const c = zs[Math.random() * zs.length | 0]; if (c.dead || c.rise > 0 || c.z > 0 || b.seen && b.seen.includes(c)) continue; const D = (c.x - b.x) ** 2 * 2 + (c.z - b.z) ** 2; if (D < bd && D < 700) { bd = D; q = c; } } if (!q && boss) q = bossAt(b.x); b.aim = q; }
+  if (q) { const dx = q.x - b.x, dz = q.z - b.z, D = Math.hypot(dx, dz) + .01, k = Math.min(1, dt * 9); b.vx += (dx / D * 24 - b.vx) * k; b.sp += (-dz / D * 24 - b.sp) * k; }
+}
+/* a wall of sound: hits everything in its width once and shoves it back up the road */
+function bassStep(b, dt) {
+  const z0 = b.z; b.z -= b.sp * dt; b.w = Math.min(3.4, b.w + dt * 2.2); if (b.z < -RANGE) { b.dead = 1; return; }
+  for (const z of zs) if (!z.dead && z.wv !== b.id && z.rise <= 0 && z.z < z0 + .5 && z.z > b.z - .5 && Math.abs(z.x - b.x) < b.w) { z.wv = b.id; gunHit(z, b.d * .36, 1.5, b.x); if (!z.dead) z.z -= TYPES[z.t].hp > 4 ? .3 : .8; }
+  for (const t of things) if (!t.dead && !t.fade && t.t !== 'pickup' && t.wv !== b.id && t.z < z0 + .5 && t.z > b.z - .5 && Math.abs(t.x - b.x) < t.hw + .4) { t.wv = b.id; hitThing(t, b.d, t.x, t.z, b.gr); }
+  for (const o of foes()) if (o.wv !== b.id && o.z > b.z - 1 && o.z < z0 + 1 && Math.abs(o.x - b.x) < b.w + o.s * .4) { o.wv = b.id; hitBoss(b.d, o.x, o); }
+}
+/* a firework bursts into coloured sparks that hit whatever they meet */
+function partyBurst(x, z, d, c) {
+  for (let i = 0; i < 7 && bul.length < 600; i++) { const a = i / 7 * 6.283 + rnd(.8); bul.push({ x, z, y: 1.2, fall: 0, vx: Math.cos(a) * 17, sp: Math.sin(a) * 15 + 5, d: d * .3, p: 1, g: 15, seen: null, gr: 0, spark: 1, life: .3, hue: c }); }
+  for (let i = 0; i < 16 * quality; i++) { const a = rnd(6.28), v = rnd(4, 9), h = rnd() < .3 ? [1, 1, .8] : c; FX.p({ c: FX.C.streak, x, y: 1.6, z, vx: Math.cos(a) * v, vy: rnd(2, 9), vz: Math.sin(a) * v, gy: -11, s: .12, stretch: .07, l: rnd(.4, .8), r: h[0], g: h[1], b: h[2] }); } FX.p({ c: FX.C.star, x, y: 1.6, z, s: 3, s2: 5, l: .14, r: c[0], g: c[1], b: c[2] });
+}
+/* the mini nuke: one huge blast and a mushroom cloud */
+function nukeBlast(x, z, d) {
+  explode(x, z, GUNS[20].splash, d, 1.9); FX.p({ c: FX.C.glow, x, y: 1.5, z, s: 15, s2: 9, l: .28, r: 1, g: .9, b: .6 }); FX.p({ c: FX.C.ring, m: 1, x, y: .1, z, s: 2, s2: 16, l: .5, r: 1, g: .8, b: .45 });
+  for (let i = 0; i < 9; i++) FX.p({ c: FX.C.fire, x: x + rnd(-.4, .4), y: .5 + i * .45, z, vy: 4.5, drag: 1.6, s: .9, s2: 1.7, l: rnd(.5, .9), r: 1, g: .5, b: .12, a: .8 }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; FX.p({ c: i % 2 ? FX.C.fire : FX.C.smoke, add: i % 2, x: x + Math.cos(a) * .8, y: 4, z: z + Math.sin(a) * .5, vx: Math.cos(a) * 2, vy: 2.6, vz: Math.sin(a), drag: 1.3, s: 1.3, s2: 2.7, l: rnd(.7, 1.1), r: i % 2 ? 1 : .2, g: i % 2 ? .42 : .15, b: i % 2 ? .1 : .13, a: .75 }); }
+}
 function shoot(dt) {
   const g = G0(), sh = Math.min(run.n, g.sh || SHOOTERS); if (!sh) return; const d = g.dmg * mult() * run.n / sh, gr = (2 + run.L * .15) / (sh * rate() * (g.n || 1));
   if (g.kind === 'flame') {
-    run.fire += dt; const Rq = radius(); for (let i = 0; i < Math.min(5, 1 + sh / 6) * quality; i++) { const m = men[Math.random() * Math.min(men.length, 26) | 0]; if (!m) break; m.rec = .4; FX.p({ c: FX.C.fire, x: m.x + .1, y: 1.25 + run.lift, z: m.z - 1.4, vx: rnd(-1.6, 1.6), vy: rnd(-.6, 1) - run.lift * 2, vz: -rnd(26, 34) * run.m.reach, drag: 1.1, s: .3, s2: rnd(1.6, 2.6), l: rnd(.4, .62), r: 1, g: rnd(.3, .55), b: .07, a: .5, vr: rnd(-3, 3) }); }
-    while (run.fire > .1) { run.fire -= .1; snd('shot', 4); const tot = run.n * g.dmg * rate() * mult() * .1, reach = g.range * run.m.reach; let first = -reach, hitT = null; for (const t of things) if (!t.dead && t.t !== 'pickup' && t.z < 0 && t.z > first && Math.abs(t.x - run.x) < t.hw + Rq * .6) { first = t.z; hitT = t; } if (hitT) hitThing(hitT, tot, hitT.x, hitT.z, .3 + run.L * .03); const near = zs.filter(z => !z.dead && z.z > first - (hitT && hitT.t === 'gate' ? 0 : 6) && z.z > -reach && z.z < 1 && Math.abs(z.x - run.x) < Rq + .5 - z.z * .13), k = tot / (1 + near.length * .16); for (const z of near) gunHit(z, k, 1, run.x); const bs = foes().filter(b => b.z > -reach && Math.abs(b.x - run.x) < Rq + 3); for (const b of bs) hitBoss(tot / bs.length, b.x, b); }
+    run.fire += dt; const Rq = radius(); for (let i = 0; i < Math.min(5, 1 + sh / 6) * (g.ice ? 1.4 : 1) * quality; i++) { const m = men[Math.random() * Math.min(men.length, 26) | 0]; if (!m) break; m.rec = .4; if (g.ice) { FX.p({ c: rnd() < .35 ? FX.C.star : FX.C.glow, x: m.x + .1, y: 1.25 + run.lift, z: m.z - 1.4, vx: rnd(-1.9, 1.9), vy: rnd(-.7, .9) - run.lift * 2, vz: -rnd(30, 40) * run.m.reach, drag: 1.1, s: .3, s2: rnd(1.4, 2.4), l: rnd(.4, .64), r: .3, g: .72, b: 1, a: .5, vr: rnd(-4, 4) }); continue; } FX.p({ c: FX.C.fire, x: m.x + .1, y: 1.25 + run.lift, z: m.z - 1.4, vx: rnd(-1.6, 1.6), vy: rnd(-.6, 1) - run.lift * 2, vz: -rnd(26, 34) * run.m.reach, drag: 1.1, s: .3, s2: rnd(1.6, 2.6), l: rnd(.4, .62), r: 1, g: rnd(.3, .55), b: .07, a: .5, vr: rnd(-3, 3) }); }
+    while (run.fire > .1) { run.fire -= .1; snd('shot', run.gun); const tot = run.n * g.dmg * rate() * mult() * .1, reach = g.range * run.m.reach; let first = -reach, hitT = null; for (const t of things) if (!t.dead && t.t !== 'pickup' && t.z < 0 && t.z > first && Math.abs(t.x - run.x) < t.hw + Rq * .6) { first = t.z; hitT = t; } if (hitT) hitThing(hitT, tot, hitT.x, hitT.z, .3 + run.L * .03); const near = zs.filter(z => !z.dead && z.z > first - (hitT && hitT.t === 'gate' ? 0 : 6) && z.z > -reach && z.z < 1 && Math.abs(z.x - run.x) < Rq + .5 - z.z * .13), k = tot / (1 + near.length * .16); for (const z of near) { if (g.ice) z.frost = z.chill = 1.6; gunHit(z, k, 1, run.x); } const bs = foes().filter(b => b.z > -reach && Math.abs(b.x - run.x) < Rq + 3); for (const b of bs) hitBoss(tot / bs.length, b.x, b); }
     return;
   }
   run.fire += sh * rate() * dt; let guard = 0;
@@ -484,7 +553,9 @@ function shoot(dt) {
       beams.push({ k: 'sky', x, y: 0, z: z1, x2: x, y2: 0, z2: z1, l: .26, L: .26 }); FX.sparks(x, .4, z1, 2, 1, .6, .35, 5); if (rnd() < .3) FX.decal(FX.C.scorch, x, z1, 1.8, .03, .02, .02, .8);
       if (o === t0 && o) hitThing(t0, d, x, t0.z, gr); else if (o && o.B) hitBoss(d, x, o); else if (o) for (const z of zs) if (!z.dead && (z.x - x) ** 2 + (z.z - z1) ** 2 < g.splash ** 2) gunHit(z, d, 1.4, x); continue; }
     if (g.kind === 'beam') { let zEnd = -RANGE - 4; let stop = null; for (const t of things) if (!t.dead && t.t !== 'pickup' && t.z < mz && t.z > zEnd && Math.abs(t.x - mx) < t.hw) { zEnd = t.z; stop = t; } for (const z of zs) if (!z.dead && z.z < mz && z.z > zEnd && Math.abs(z.x - mx) < .42 * z.s + .22) gunHit(z, d, 1.4, mx); for (const b of foes()) if (b.z > zEnd && Math.abs(b.x - mx) < Math.max(1.25, b.s * .5)) { zEnd = Math.max(zEnd, b.z); hitBoss(d, mx, b); } if (stop) hitThing(stop, d, mx, stop.z, gr); beams.push({ k: 'rail', x: mx, y: my, z: mz, x2: mx, y2: 1.2, z2: zEnd, l: .22, L: .22 }); snd('shot', run.gun); shake = Math.max(shake, .05); continue; }
-    for (let i = 0; i < (g.n || 1) && bul.length < 640; i++) { const a = g.n ? (i - (g.n - 1) / 2) * g.spread * .5 + rnd(-.03, .03) : rnd(-1, 1) * (g.spread || 0); bul.push({ x: mx, z: mz, y: my, fall: run.lift * 2.4, vx: a * 46, sp: g.sp || 46, d, p: (g.pierce || 0) + (g.splash || g.kind === 'void' ? 0 : run.m.pierce), g: run.gun, seen: null, gr }); } snd('shot', run.gun);
+    if (g.kind === 'disco') { discoRay(g, d, gr, mx, my, mz); snd('shot', run.gun); continue; }
+    if (g.kind === 'twist') { addTwist(mx, mz - 1, d, gr); snd('shot', run.gun); continue; }
+    for (let i = 0; i < (g.n || 1) && bul.length < 640; i++) { const a = g.n ? (i - (g.n - 1) / 2) * g.spread * .5 + rnd(-.03, .03) : rnd(-1, 1) * (g.spread || 0); bul.push({ x: mx, z: mz, y: my, fall: run.lift * 2.4, vx: a * 46, sp: g.sp || 46, d, p: (g.pierce || 0) + (g.splash || g.kind === 'void' ? 0 : run.m.pierce), g: run.gun, seen: null, gr, ...launch(g, mx, i) }); } snd('shot', run.gun);
   }
 }
 
@@ -531,7 +602,7 @@ function step(dt) {
   /* zombies */
   for (const b of buckets) b.length = 0;
   for (const z of zs) {
-    if (z.dead) continue; if (z.rise > 0) { z.rise -= dt * 1.4; z.ph += dt * .5; z.k = 1; continue; } const near = z.z > -16; let cold = run.ice > 0 ? .12 : 1; if (z.chill > 0) { z.chill -= dt; cold *= 1 - Math.max(.15, run.m.freeze * .15); } if (run.m.aura && z.z > -13) cold *= 1 - run.m.aura;
+    if (z.dead) continue; if (z.rise > 0) { z.rise -= dt * 1.4; z.ph += dt * .5; z.k = 1; continue; } const near = z.z > -16; let cold = run.ice > 0 ? .12 : 1; if (z.chill > 0) { z.chill -= dt; cold *= 1 - Math.max(.15, run.m.freeze * .15); } if (z.frost > 0) { z.frost -= dt; cold *= TYPES[z.t].hp > 4 ? .75 : .5; } if (run.m.aura && z.z > -13) cold *= 1 - run.m.aura;
     if (z.burn > 0) { z.burn -= dt; z.hp -= z.max * .1 * Math.max(1, run.m.burn) * dt; if (rnd() < .1) FX.p({ c: FX.C.fire, x: z.x + rnd(-.3, .3), y: rnd(.5, 1.7) * z.s, z: z.z + .2, vy: 1.6, s: .35, s2: .8, l: .3, r: 1, g: .45, b: .08, a: .8 }); if (z.hp <= 0) { kill(z, 1, z.x); continue; } }
     let sp = z.sp, hold = false; if (z.rush > 0) { z.rush -= dt; sp = sp * 1.3 + 1.7; }
     const f = FRESH[run.L]; if (f && z.t === f.zom && !run.met && z.z > -46 && time > (run.said || 0)) { run.met = 1; run.said = time + 3; banner(f.name, 'New zombie. ' + f.tip, 'bad', 3.4); }
@@ -560,19 +631,21 @@ function step(dt) {
     else if (t.t === 'pickup') { if (t.z > -Rq && Math.abs(t.x - run.x) < Rq + 1 && t.z < Rq + 1.5 && (!t.row || t.row.every(q => Math.abs(q.x - run.x) >= Math.abs(t.x - run.x)))) usePickup(t); else if (t.z > 8) t.dead = 1; }
     else if (t.z > -.6 - Rq * .5 && t.z < 2 && !run.ended && !aloft() && Math.abs(t.x - run.x) < t.hw + Rq * .45) { t.dead = 1; if (t.t === 'crate') { lose(1 + run.n * (run.L <= 10 ? .06 : .14), t.x, 0, true, 'crate'); pop('Crash', t.x, 2.4, 0, 'bad'); } else lose(2, t.x, 0, false, 'barrel'); FX.boom(t.x, .5, t.z, 1); snd('boom', .5); shake = .4; } else if (t.z > 9) t.dead = 1; }
   /* bullets */
-  for (const w of wells) wellStep(w, dt, sc);
-  for (const b of bul) { const z0 = b.z, G = GUNS[b.g]; b.z -= b.sp * dt; b.x += b.vx * dt; if (b.y > 1.2) b.y -= b.fall * dt; if (G.kind === 'saw' && Math.abs(b.x) > 4.8 && b.x * b.vx > 0) { b.vx *= -1; FX.sparks(b.x, 1, b.z, 2, 1, .8, .4, 5); } if (b.z < -RANGE || Math.abs(b.x) > 7.5) { b.dead = 1; continue; } if (G.kind === 'rocket' && rnd() < .8) { FX.smoke(b.x, b.y, b.z + .5, .22, .45, .55, .45); FX.p({ c: FX.C.fire, x: b.x, y: b.y, z: b.z + .4, s: .45, s2: .1, l: .1, r: 1, g: .5, b: .1 }); }
-    for (const t of things) { if (t.dead || b.dead || t.fade || t.t === 'pickup' || t.z > z0 + .8 || t.z < b.z - .5 || Math.abs(b.x - t.x) > t.hw) continue; b.dead = 1; if (G.kind === 'void') openWell(b.x, t.z + .5, b.d * .4); if (G.splash && t.t !== 'gate') explode(b.x, t.z + .8, G.splash, b.d * .5, .8); hitThing(t, b.d, b.x, t.z + .8, b.gr); }
-    if (b.dead) continue; const i0 = Math.max(0, Math.floor(-z0) + 1), i1 = Math.min(91, Math.floor(-b.z) + 3);
-    out: for (let i = i0; i <= i1; i++) for (const z of buckets[i]) { if (z.dead || b.seen && b.seen.includes(z)) continue; if (Math.abs(z.x - b.x) < .36 * z.s + (G.kind === 'saw' ? .34 : .1) && z.z < z0 + .5 && z.z > b.z - .5) { if (G.splash) { if (run.m.hit) gunHit(z, b.d * .05, 1, b.x); explode(z.x, z.z, G.splash, b.d, .9); b.dead = 1; } else if (G.kind === 'void') { gunHit(z, b.d * .5, 1, b.x); openWell(z.x, z.z, b.d * .8); } else { (b.hop || b.ice ? hitZ : gunHit)(z, b.d, 1, b.x); if (!z.dead && rnd() < .3) FX.blood(z.x, 1.2 * z.s, z.z + .2, 1, .7); if (b.g === 8) FX.p({ c: FX.C.glow, x: z.x, y: 1.2, z: z.z, s: 1, l: .12, r: .1, g: 1, b: .9 }); } if (b.p-- > 0) { (b.seen = b.seen || []).push(z); if (G.kind === 'saw') ricochet(b, z); } else { b.dead = 1; break out; } } }
-    if (!b.dead && boss) for (const o of foes()) { if (b.dead || b.z >= o.z + 1.2 || z0 <= o.z - 2 || Math.abs(b.x - o.x) >= o.s * .5) continue; b.dead = 1; if (G.splash) explode(b.x, o.z + 1.2, 1.4, b.d * .4, .8); else if (rnd() < .3) FX.sparks(b.x, rnd(1, 3), o.z + 1.2, 1); if (G.kind === 'void') openWell(b.x, o.z + 1.2, b.d * .5); hitBoss(b.d * (G.kind === 'void' ? .5 : 1), b.x, o); } }
+  for (const w of wells) wellStep(w, dt, sc); for (const w of twists) twistStep(w, dt, sc);
+  for (const b of bul) { const z0 = b.z, G = GUNS[b.g]; if (G.kind === 'bass') { bassStep(b, dt); continue; } if (G.kind === 'bee') beeStep(b, dt); if (b.spark && (b.life -= dt) < 0) b.dead = 1; if (b.dead) continue;
+    if (G.kind === 'rang') { b.sp -= 27 * dt; if (b.sp < 0) { if (!b.back) { b.back = 1; b.seen = null; } b.vx += (clamp((run.x - b.x) * 3, -14, 14) - b.vx) * Math.min(1, dt * 6); if (b.z > 0) { b.dead = 1; continue; } } }
+    b.z -= b.sp * dt; b.x += b.vx * dt; if (b.y > 1.2) b.y -= b.fall * dt; if (G.kind === 'saw' && Math.abs(b.x) > 4.8 && b.x * b.vx > 0) { b.vx *= -1; FX.sparks(b.x, 1, b.z, 2, 1, .8, .4, 5); } if (b.z < -RANGE || Math.abs(b.x) > 7.5) { b.dead = 1; continue; } if (G.kind === 'rocket' && rnd() < .8) { FX.smoke(b.x, b.y, b.z + .5, .22, .45, .55, .45); FX.p({ c: FX.C.fire, x: b.x, y: b.y, z: b.z + .4, s: .45, s2: .1, l: .1, r: 1, g: .5, b: .1 }); }
+    for (const t of things) { if (t.dead || b.dead || t.fade || t.t === 'pickup' || t.z > z0 + .8 || t.z < b.z - .5 || b.spark || b.back || b.aim && b.aim !== t || Math.abs(b.x - t.x) > t.hw) continue; b.dead = 1; if (G.kind === 'void') openWell(b.x, t.z + .5, b.d * .4); if (G.kind === 'nuke' && t.t !== 'gate') nukeBlast(b.x, t.z + .8, b.d * .5); else if (G.splash && t.t !== 'gate') { explode(b.x, t.z + .8, G.splash, b.d * .5, .8); if (G.kind === 'party') partyBurst(b.x, t.z + .8, b.d, b.hue); } hitThing(t, b.d, b.x, t.z + .8, b.gr); }
+    if (b.dead) continue; const zA = Math.max(z0, b.z), zB = Math.min(z0, b.z), i0 = Math.max(0, Math.floor(-zA) + 1), i1 = Math.min(91, Math.floor(-zB) + 3);
+    out: for (let i = i0; i <= i1; i++) for (const z of buckets[i]) { if (z.dead || b.seen && b.seen.includes(z)) continue; if (Math.abs(z.x - b.x) < .36 * z.s + (WIDE[G.kind] || .1) && z.z < zA + .5 && z.z > zB - .5) { if (G.kind === 'nuke') { nukeBlast(z.x, z.z, b.d); b.dead = 1; } else if (G.splash && !b.spark) { if (G.kind === 'party') partyBurst(z.x, z.z, b.d, b.hue); if (run.m.hit) gunHit(z, b.d * .05, 1, b.x); explode(z.x, z.z, G.splash, b.d, .9); b.dead = 1; } else if (G.kind === 'void') { gunHit(z, b.d * .5, 1, b.x); openWell(z.x, z.z, b.d * .8); } else { if (G.kind === 'cure') z.cure = time + .5; (b.hop || b.ice || b.spark ? hitZ : gunHit)(z, b.d, 1, b.x); if (!z.dead && rnd() < .3) FX.blood(z.x, 1.2 * z.s, z.z + .2, 1, .7); if (b.g === 8 || G.kind === 'cure') FX.p({ c: FX.C.glow, x: z.x, y: 1.2, z: z.z, s: 1, l: .12, r: .1, g: 1, b: b.g === 8 ? .9 : .4 }); } if (b.p-- > 0) { (b.seen = b.seen || []).push(z); if (G.kind === 'saw') ricochet(b, z); if (G.kind === 'bee') b.aim = null; } else { b.dead = 1; break out; } } }
+    if (!b.dead && boss) for (const o of foes()) { if (b.dead || b.back || b.z >= o.z + 1.2 || z0 <= o.z - 2 || Math.abs(b.x - o.x) >= o.s * .5) continue; if (G.kind === 'rang') { b.back = 1; b.sp = -6; } else b.dead = 1; if (G.kind === 'nuke') nukeBlast(b.x, o.z + 1.2, b.d * .4); else if (G.splash && !b.spark) { explode(b.x, o.z + 1.2, 1.4, b.d * .4, .8); if (G.kind === 'party') partyBurst(b.x, o.z + 1.4, b.d, b.hue); } else if (rnd() < .3) FX.sparks(b.x, rnd(1, 3), o.z + 1.2, 1); if (G.kind === 'void') openWell(b.x, o.z + 1.2, b.d * .5); hitBoss(b.d * (G.kind === 'void' ? .5 : G.kind === 'rang' ? 1.7 : 1), b.x, o); } }
   /* coins */
   const mag = Rq + 1.2 + .7 * run.up.magnet; for (const c of coins) { c.t += dt * 5; if (!c.set) { c.vy -= 16 * dt; c.y += c.vy * dt; c.x = clamp(c.x + c.vx * dt, -4.8, 4.8); c.z += c.vz * dt; if (c.y < .4) { c.y = .4; c.vy *= -.4; c.vx *= .7; c.vz *= .7; } } c.z += sc; const dx = run.x - c.x, dz = .3 - c.z, d = Math.hypot(dx, dz); if (d < mag || c.home || (run.ended && run.win)) { if (run.ended && !c.home) { if (run.ended < .8) continue; } c.home = 1; const k = Math.min(1, (run.ended ? 26 : 17) * dt / Math.max(.01, d)); c.x += dx * k; c.z += dz * k; c.y += (1 + run.lift - c.y) * Math.min(1, dt * 8); if (d < .8) { c.dead = 1; run.coins += c.v * loot(); run.cc = time - (run.ct || 0) < .5 ? (run.cc || 0) + 1 : 0; run.ct = time; snd('coin', run.cc); } } else if (c.z > 9) c.dead = 1; }
   /* bodies */
   for (const d of dead) { d.l -= dt; d.z += sc; d.at += dt; d.y = Math.max(0, d.y - 12 * dt); const f = Math.exp(-dt * (d.at < .5 ? 1.5 : 6)); d.x += d.vx * dt; d.z += d.vz * dt; d.ry += d.spin * dt; d.vx *= f; d.vz *= f; d.spin *= f; }
   for (const b of beams) b.l -= dt; FX.step(dt, sc);
   for (const t of things) if (t.dead) t.free && t.free();
-  const live = o => !o.dead; things = things.filter(live); zs = zs.filter(live); bul = bul.filter(live); wells = wells.filter(live); haz = haz.filter(live); thrown = thrown.filter(live); coins = coins.filter(live); dead = dead.filter(d => d.l > 0 && d.z < 14); beams = beams.filter(b => b.l > 0);
+  const live = o => !o.dead; things = things.filter(live); zs = zs.filter(live); bul = bul.filter(live); wells = wells.filter(live); twists = twists.filter(live); haz = haz.filter(live); thrown = thrown.filter(live); coins = coins.filter(live); dead = dead.filter(d => d.l > 0 && d.z < 14); beams = beams.filter(b => b.l > 0);
   if (run.n <= 0 && !run.ended) end(false); hurt = Math.max(0, hurt - dt * 2); shake = Math.max(0, shake - dt * 1.9);
   if (run.ended > (run.win ? 3.1 : 1.3)) { if (demo) reset(save.lvl, true); else finish(); }
 }
