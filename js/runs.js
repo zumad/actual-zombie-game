@@ -59,12 +59,12 @@ const combosOn = own => Object.keys(COMBOS).filter(k => own[COMBOS[k].a] && own[
 
 /* every number a leader, perk, road or surprise can change. game.js reads them from run.m */
 function modsFor(lead, perks, road, odd) {
-  const m = { gun: 0, reach: 1, luck: 0, bite: 1, gates: 1, dmg: 1, rate: 1, nade: 0, boom: 1, heli: 0, solo: 0, pierce: 0, back: 0, coins: 1, lone: 0, dj: 0, drone: 0, crate: 1, mark: 0, aura: 0, rageful: 0, scout: 0, power: 1, shield: 0, storm: 0, bubble: 0, men: 0, bounce: 0, explode: 0, freeze: 0, head: 0, blades: 0, burn: 0, angel: 0, hp: 1, horde: 1, hit: 0 };
+  const m = { gun: 0, reach: 1, luck: 0, bite: 1, gates: 1, dmg: 1, rate: 1, nade: 0, boom: 1, heli: 0, solo: 0, pace: 1, pierce: 0, back: 0, coins: 1, lone: 0, dj: 0, drone: 0, crate: 1, mark: 0, aura: 0, rageful: 0, scout: 0, power: 1, shield: 0, storm: 0, bubble: 0, men: 0, bounce: 0, explode: 0, freeze: 0, head: 0, blades: 0, burn: 0, angel: 0, hp: 1, horde: 1, hit: 0 };
   if (LEADERS[lead]) for (const [k, v] of Object.entries(LEADERS[lead].m)) m[k] = v;
   let n = 0; const s = { dmgUp: 0, rateUp: 0, skin: 0, coinsUp: 0 };
   for (const p in perks) { const c = perks[p]; if (!PERKS[p] || !c) continue; n += c; for (const [k, v] of Object.entries(PERKS[p].m)) k in s ? s[k] += v * c : m[k] += v * c; }
   m.dmg *= 1 + s.dmgUp; m.rate *= 1 + s.rateUp; m.bite *= 1 - s.skin; m.coins *= 1 + s.coinsUp;
-  m.hp *= Math.pow(1.08, Math.min(n, 10)) * Math.pow(PERK_HP, Math.max(0, n - 10)); // zombies toughen up with every perk, or a long run could never end
+  m.hp *= Math.pow(TOUGH.perk, Math.min(n, 10)) * Math.pow(TOUGH.late, Math.max(0, n - 10)); m.pace = 1 + Math.min(TOUGH.fast, n * TOUGH.speed); // zombies get tougher and faster with every perk, or a long run could never end
   for (const c of combosOn(perks || {})) m[c] = 1;
   if (road === 'curse') { m.hp *= 1.2; m.horde *= 1.25; m.coins *= 2; }
   if (odd === 'fog') m.coins *= 1.5;
@@ -73,7 +73,6 @@ function modsFor(lead, perks, road, odd) {
   m.hit = m.bounce || m.freeze || m.burn ? 1 : 0;
   return m;
 }
-const PERK_HP = 1.24; // for every perk after the tenth, the first ten count 1.08
 
 /* ---------- surprise levels ---------- */
 const ODD = {
@@ -103,7 +102,7 @@ const MISSIONS = {
   luck: { text: 'Walk through 15 “?” gates', n: 15, skin: 'lucky' },
   crowd: { text: 'Lead 200 dudes at once', n: 200, skin: 'night' },
   far: { text: 'Reach level 20', n: 20, skin: 'frost' },
-  book: { text: 'Fill half of the collection', n: 19, skin: 'toxic' },
+  book: { text: 'Fill half of the collection', n: 23, skin: 'toxic' },
 };
 const SKINS = { plain: { name: 'Army', t: [1, 1, 1] }, gold: { name: 'Solid gold', t: [2.3, 1.6, .45] }, neon: { name: 'Neon', t: [2.1, .6, 1.9] }, lucky: { name: 'Lucky red', t: [2.3, .6, .5] }, night: { name: 'Night shift', t: [.42, .46, .7] }, frost: { name: 'Frost', t: [1, 1.6, 2.4] }, toxic: { name: 'Toxic', t: [.9, 2.1, .5] } };
 const lockOf = (kind, k) => Object.keys(MISSIONS).find(q => MISSIONS[q][kind] === k), isOpen = (kind, k) => { const q = lockOf(kind, k); return !q || !!save.done[q]; };

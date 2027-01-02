@@ -154,7 +154,7 @@ h1 em{font-size:clamp(60px,19vw,104px);line-height:.95;background:linear-gradien
 .cell .dot{width:58px;margin:6px 0}
 .cell.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
 .cell:disabled{cursor:default}.cell:disabled .dot{filter:grayscale(.6) brightness(.5)}
-.bk{display:block;width:100%;aspect-ratio:1;background:url(art/book.webp) calc(var(--x)*20%) calc(var(--y)*25%)/600% 500%}
+.bk{display:block;width:100%;aspect-ratio:1;background:url(art/book.webp) calc(var(--x)*20%) calc(var(--y)*100%/6)/600% 700%}
 .bk.gold{filter:sepia(1) saturate(4.5) hue-rotate(-8deg) brightness(1.15)}
 .cell.no{background:#170c33}.cell.no .bk{filter:brightness(0) opacity(.55)}.cell.no b{color:var(--dim)}
 
